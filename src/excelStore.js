@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { EventEmitter } from 'events';
 import * as XLSX from 'xlsx';
+import { normalizeImportedPhone } from './phone.js';
 import {
   isMongoConnected,
   loadClientsFromMongo,
@@ -93,18 +94,6 @@ function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
-}
-
-function normalizeImportedPhone(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  if (s.startsWith('+')) return s.replace(/[\s\-()]/g, '');
-  const digits = s.replace(/\D/g, '');
-  // Convert Indian 0-prefixed numbers (e.g. 095403 87017 or 011 2230 2111 -> +91...)
-  if (/^0\d{10}$/.test(digits)) {
-    return `+91${digits.slice(1)}`;
-  }
-  return s.replace(/\s+/g, '');
 }
 
 function normalizeRow(rawRow, fallbackId) {

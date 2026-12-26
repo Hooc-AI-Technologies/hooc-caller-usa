@@ -8,6 +8,7 @@ import express from 'express';
 import multer from 'multer';
 import { WebSocketServer, WebSocket } from 'ws';
 import { excelStore } from './excelStore.js';
+import { normalizeImportedPhone } from './phone.js';
 import {
   appendCallMemory,
   getAllCallMemory,
@@ -296,7 +297,7 @@ async function dialClient(client, languageMode = getAgentConfig().defaultLanguag
     a.preparing = false;
     a.metrics.preparationMs = Date.now() - a.metrics.startedAt;
     a.log('system', 'Dialing ' + (client.Name || client.Phone) + ' via ' + provider);
-    a.dialing = place({ clientId: client.id, attempt: a.token, toNumber: client.Phone, languageMode })
+    a.dialing = place({ clientId: client.id, attempt: a.token, toNumber: normalizeImportedPhone(client.Phone), languageMode })
       .then(call => {
         a.callUuid = call.sid;
         if (!a.callUuid) throw new Error('Provider returned no call ID');
