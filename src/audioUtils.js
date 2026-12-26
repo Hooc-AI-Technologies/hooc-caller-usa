@@ -81,8 +81,42 @@ export function twilioMulawToGeminiPcm16(mulawBase64) {
   return resamplePcm16(pcm8k, 8000, 16000);
 }
 
+// 24 kHz -> 8 kHz with a low-pass filter first. Plain linear interpolation
+// folds 4-12 kHz speech energy back into the phone band, which sounds like
+// harsh crackle. Windowed-sinc FIR, cutoff 3.6 kHz, 25 taps.
+const DECIMATE_TAPS = (() => {
+  const n = 25, mid = (n - 1) / 2, fc = 3600 / 24000;
+  const taps = [];
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const x = i - mid;
+    const sinc = x === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * x) / (Math.PI * x);
+    const win = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));
+    taps.push(sinc * win);
+    sum += sinc * win;
+  }
+  return taps.map(t => t / sum);
+})();
+
+export function downsample24kTo8k(pcmBuffer) {
+  const inputSamples = Math.floor(pcmBuffer.length / 2);
+  const outputSamples = Math.floor(inputSamples / 3);
+  const out = Buffer.allocUnsafe(outputSamples * 2);
+  const half = (DECIMATE_TAPS.length - 1) / 2;
+  for (let o = 0; o < outputSamples; o++) {
+    const center = o * 3;
+    let acc = 0;
+    for (let t = 0; t < DECIMATE_TAPS.length; t++) {
+      const idx = Math.min(inputSamples - 1, Math.max(0, center + t - half));
+      acc += DECIMATE_TAPS[t] * pcmBuffer.readInt16LE(idx * 2);
+    }
+    out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(acc))), o * 2);
+  }
+  return out;
+}
+
 export function geminiPcm24kToTwilioMulawBase64(pcm24kBuffer) {
-  const pcm8k = resamplePcm16(pcm24kBuffer, 24000, 8000);
+  const pcm8k = downsample24kTo8k(pcm24kBuffer);
   const mulaw = pcm16ToMulaw(pcm8k);
   return mulaw.toString('base64');
 }

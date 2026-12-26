@@ -470,8 +470,9 @@ Your job is to understand, help, qualify and convert.
 // Bump when the shipped persona changes. Saved configs from an older version
 // are replaced by the new defaults, including the voice (extra Meet emails are kept).
 // v3: Sarah uses the Callirrhoe voice. v4: short "is this {firstName} from {company}?" opener.
-export const AGENT_CONFIG_VERSION = 4;
-export const SARAH_VOICE = 'Callirrhoe';
+// v5: Sarah uses the Aoede voice.
+export const AGENT_CONFIG_VERSION = 5;
+export const SARAH_VOICE = 'Aoede';
 
 export function getDefaultAgentConfig() {
   const presets = getStarterPresetsForLanguage('en');

@@ -33,7 +33,9 @@ export function createPlayback({ send, mark, clear, onPlayed, onTimeout }) {
   function pump() {
     if (timer || pending) return;
     while (queue.length) {
-      const wait = due - Date.now() - 80;
+      // Keep ~240 ms of audio queued ahead at Twilio so timer jitter and
+      // network hiccups do not leave gaps (heard as buffering/stutter).
+      const wait = due - Date.now() - 240;
       if (wait > 0) {
         timer = setTimeout(() => { timer = null; pump(); }, wait);
         return;
