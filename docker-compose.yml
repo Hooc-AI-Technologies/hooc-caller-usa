@@ -6,10 +6,10 @@ services:
     container_name: hooc-caller-backend
     restart: unless-stopped
     ports:
-      - "5003:3001"
+      - "5089:5089"
     env_file:
       - .env
     environment:
-      PORT: "3001"
+      PORT: "5089"
     volumes:
       - ./data:/app/data
