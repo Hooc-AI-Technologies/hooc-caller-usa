@@ -12,15 +12,34 @@
   button { background: #2563eb; color: #fff; border: 0; cursor: pointer; }
   button.red { background: #dc2626; }
   button.grey { background: #6b7280; }
+  button.green { background: #16a34a; }
   button:disabled { opacity: .5; cursor: default; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .pill { padding: 2px 8px; border-radius: 10px; background: #e5e7eb; font-size: 12px; }
-  .ok { background: #bbf7d0; } .bad { background: #fecaca; }
+  .ok { background: #bbf7d0; } .bad { background: #fecaca; } .live { background: #fde68a; }
   #msg { min-height: 20px; font-size: 14px; }
   #login { max-width: 320px; margin: 80px auto; }
   .hidden { display: none; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 1100px) { .grid { grid-template-columns: 1fr 1fr; } }
+  #transcript { height: 340px; overflow-y: auto; background: #f9fafb; border: 1px solid #eee; border-radius: 6px; padding: 8px; font-size: 14px; }
+  .line { margin: 4px 0; padding: 6px 8px; border-radius: 6px; white-space: pre-wrap; }
+  .line.ai { background: #dbeafe; }
+  .line.client { background: #dcfce7; }
+  .line.system { color: #6b7280; font-size: 12px; padding: 2px 8px; }
+  .who { font-weight: 600; margin-right: 6px; }
+  .meter { width: 120px; height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; }
+  .meter > div { height: 100%; width: 0; transition: width .08s; }
+  #mClient > div { background: #16a34a; } #mAi > div { background: #2563eb; }
+  .rec { border-bottom: 1px solid #eee; padding: 10px 0; }
+  .rec audio { width: 100%; max-width: 420px; height: 36px; }
+  .rec pre { white-space: pre-wrap; background: #f9fafb; padding: 8px; border-radius: 6px; font-size: 13px; max-height: 300px; overflow: auto; }
+  .muted { color: #6b7280; font-size: 13px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; margin-right: 6px; }
+  .dot.on { background: #dc2626; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
 </style>
 </head>
 <body>
@@ -38,63 +57,104 @@
 <div id="app" class="hidden">
   <div class="row" style="justify-content:space-between">
     <h1>AI Caller - Test Console</h1>
-    <button class="grey" id="logoutBtn">Logout</button>
+    <div class="row">
+      <span id="wsState" class="pill bad">Live updates: offline</span>
+      <button class="grey" id="logoutBtn">Logout</button>
+    </div>
   </div>
 
   <div class="card">
     <div id="status" class="row"></div>
   </div>
 
-  <div class="card">
-    <b>Add lead</b>
-    <div class="row" style="margin-top:8px">
-      <input id="nName" placeholder="Name">
-      <input id="nPhone" placeholder="+919876543210">
-      <input id="nCompany" placeholder="Company">
-      <input id="nNotes" placeholder="Notes" style="min-width:200px">
-      <button id="addBtn">Add</button>
-    </div>
-  </div>
+  <div class="grid">
+    <div>
+      <div class="card">
+        <b>Add lead</b>
+        <div class="row" style="margin-top:8px">
+          <input id="nName" placeholder="Name">
+          <input id="nPhone" placeholder="+919876543210">
+          <input id="nCompany" placeholder="Company">
+          <input id="nNotes" placeholder="Notes" style="min-width:200px">
+          <button id="addBtn">Add</button>
+        </div>
+      </div>
 
-  <div class="card">
-    <b>Excel</b>
-    <div class="row" style="margin-top:8px">
-      <input type="file" id="file" accept=".xlsx,.xls">
-      <select id="mode">
-        <option value="append">Append new leads</option>
-        <option value="replace">Replace all leads</option>
-      </select>
-      <button id="uploadBtn">Upload</button>
-      <a href="/api/excel/template">Download template</a>
-      <a href="/api/excel/export">Export leads</a>
-    </div>
-  </div>
+      <div class="card">
+        <b>Excel</b>
+        <div class="row" style="margin-top:8px">
+          <input type="file" id="file" accept=".xlsx,.xls">
+          <select id="mode">
+            <option value="append">Append new leads</option>
+            <option value="replace">Replace all leads</option>
+          </select>
+          <button id="uploadBtn">Upload</button>
+          <a href="/api/excel/template">Download template</a>
+          <a href="/api/excel/export">Export leads</a>
+        </div>
+      </div>
 
-  <div class="card">
-    <div class="row" style="justify-content:space-between">
-      <b>Leads</b>
-      <div class="row">
-        <select id="lang">
-          <option value="">Default language</option>
-          <option value="auto">Auto</option>
-          <option value="hindi">Hindi</option>
-          <option value="english">English</option>
-        </select>
-        <button id="refreshBtn" class="grey">Refresh</button>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <b>Leads</b>
+          <button id="refreshBtn" class="grey">Refresh</button>
+        </div>
+        <div id="msg"></div>
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Company</th><th>Status</th><th>Summary</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
       </div>
     </div>
-    <div id="msg"></div>
-    <table>
-      <thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Company</th><th>Status</th><th>Summary</th><th></th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
+
+    <div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <b><span id="liveDot" class="dot"></span>Live call</b>
+          <div class="row">
+            <select id="liveSelect"><option value="">No active call</option></select>
+            <span id="liveTimer" class="muted"></span>
+          </div>
+        </div>
+        <div class="row" style="margin:8px 0">
+          <button id="listenBtn" class="green" disabled>Listen live</button>
+          <label class="muted">Volume <input id="vol" type="range" min="0" max="2" step="0.05" value="1" style="vertical-align:middle;padding:0"></label>
+          <span class="muted">Caller <span id="mClient" class="meter"><div></div></span></span>
+          <span class="muted">AI <span id="mAi" class="meter"><div></div></span></span>
+          <button id="liveHangup" class="red" disabled>Hang up</button>
+        </div>
+        <div id="transcript"><div class="muted">Start a call to see the live transcript here.</div></div>
+        <div class="muted" style="margin-top:6px">The server records every phone call. The recording appears below when the call ends.</div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <b>Recordings &amp; transcripts</b>
+          <div class="row">
+            <input id="recSearch" placeholder="Search name, number, text">
+            <label class="muted"><input type="checkbox" id="recOnly" checked> Only with audio</label>
+            <button id="recRefresh" class="grey">Refresh</button>
+          </div>
+        </div>
+        <div id="recList"><div class="muted">Loading…</div></div>
+        <button id="recMore" class="grey hidden" style="margin-top:8px">Show more</button>
+      </div>
+    </div>
   </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-let timer;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const ACTIVE = ['Calling', 'In Progress'];
 
+let pollTimer, dash, dashRetry = 0, dashTimer;
+let clients = [];
+const transcripts = new Map();   // clientId -> [{speaker, text}]
+const callStart = new Map();     // clientId -> ms when we first saw it active
+let selected = '';               // clientId shown in the live panel
+
+// ---------------- API helpers ----------------
 async function api(path, options = {}) {
   const res = await fetch(path, { credentials: 'same-origin', ...options });
   let data = null;
@@ -105,66 +165,331 @@ async function api(path, options = {}) {
 }
 const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const say = (text, bad) => { $('msg').textContent = text || ''; $('msg').style.color = bad ? '#dc2626' : '#166534'; };
+const wsUrl = path => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + path;
 
-function showLogin() { clearInterval(timer); $('app').classList.add('hidden'); $('login').classList.remove('hidden'); }
-function showApp() { $('login').classList.add('hidden'); $('app').classList.remove('hidden'); load(); clearInterval(timer); timer = setInterval(load, 3000); }
-
-function pill(label, ok) {
-  const s = document.createElement('span');
-  s.className = 'pill ' + (ok ? 'ok' : 'bad');
-  s.textContent = label;
-  return s;
+function showLogin() {
+  clearInterval(pollTimer); closeDashboard(); stopListening();
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
 }
+function showApp() {
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  load(); loadHistory(); openDashboard();
+  clearInterval(pollTimer); pollTimer = setInterval(load, 10000); // fallback if the socket drops
+}
+
+// ---------------- Status + leads ----------------
+function pill(label, ok) { return el('span', 'pill ' + (ok ? 'ok' : 'bad'), label); }
 
 async function loadStatus() {
   const c = await api('/api/config');
-  const box = $('status');
-  box.replaceChildren(
+  $('status').replaceChildren(
     pill('Gemini: ' + (c.geminiConfigured ? 'ready' : 'missing key'), c.geminiConfigured),
     pill('Telephony: ' + c.telephonyProvider, c.twilioConfigured),
     pill('Voice: ' + c.voice, true),
-    pill('Agent: ' + c.agentName, true)
+    pill('Agent: ' + c.agentName, true),
+    pill('Language: English (US)', true)
   );
 }
 
-const ACTIVE = ['Calling', 'In Progress'];
-
-async function loadLeads() {
-  const { clients } = await api('/api/clients');
+function renderLeads() {
   const tbody = $('rows');
   tbody.replaceChildren();
   for (const c of clients) {
     const tr = document.createElement('tr');
-    for (const v of [c.id, c.Name, c.Phone, c.Company, c.Status, c.Call_Summary]) {
-      const td = document.createElement('td');
-      td.textContent = v ?? '';
-      tr.appendChild(td);
-    }
-    const td = document.createElement('td');
-    const btn = document.createElement('button');
+    for (const v of [c.id, c.Name, c.Phone, c.Company, c.Status, c.Call_Summary]) tr.appendChild(el('td', '', v ?? ''));
+    const td = el('td');
+    td.style.whiteSpace = 'nowrap';
     if (ACTIVE.includes(c.Status)) {
-      btn.textContent = 'Hang up';
-      btn.className = 'red';
-      btn.onclick = () => act('/api/calls/hangup/' + c.id, {}, 'Hang up sent');
+      const view = el('button', 'green', 'View');
+      view.onclick = () => selectCall(String(c.id));
+      const hang = el('button', 'red', 'Hang up');
+      hang.style.marginLeft = '4px';
+      hang.onclick = () => act('/api/calls/hangup/' + c.id, {}, 'Hang up sent');
+      td.append(view, hang);
     } else {
-      btn.textContent = 'Call';
-      btn.onclick = () => act('/api/calls/start/' + c.id, { languageMode: $('lang').value || undefined }, 'Dialing ' + (c.Name || c.Phone) + '...');
+      const call = el('button', '', 'Call');
+      call.onclick = () => {
+        transcripts.set(String(c.id), []);
+        selectCall(String(c.id));
+        act('/api/calls/start/' + c.id, {}, 'Dialing ' + (c.Name || c.Phone) + '…');
+      };
+      td.appendChild(call);
     }
-    td.appendChild(btn);
     tr.appendChild(td);
     tbody.appendChild(tr);
   }
+  renderLiveSelect();
 }
 
+function setClients(list) {
+  const before = new Map(clients.map(c => [String(c.id), c.Status]));
+  clients = list || [];
+  for (const c of clients) {
+    const id = String(c.id);
+    const active = ACTIVE.includes(c.Status);
+    if (active && !callStart.has(id)) callStart.set(id, Date.now());
+    if (!active) callStart.delete(id);
+    // Follow a call automatically when it starts and nothing else is being watched.
+    if (active && !ACTIVE.includes(before.get(id)) && !isActive(selected)) selectCall(id);
+  }
+  renderLeads();
+}
+
+async function loadLeads() { setClients((await api('/api/clients')).clients); }
+async function load() { try { await Promise.all([loadStatus(), loadLeads()]); } catch {} }
+
 async function act(path, body, okText) {
-  try { await api(path, json(body)); say(okText); load(); }
+  try { await api(path, json(body)); say(okText); }
   catch (e) { say(e.message, true); }
 }
 
-async function load() {
-  try { await Promise.all([loadStatus(), loadLeads()]); } catch {}
+// ---------------- Dashboard socket (live transcript + updates) ----------------
+function setWsState(text, cls) { const s = $('wsState'); s.textContent = 'Live updates: ' + text; s.className = 'pill ' + cls; }
+
+function openDashboard() {
+  closeDashboard();
+  const ws = new WebSocket(wsUrl('/ws/dashboard'));
+  dash = ws;
+  ws.onopen = () => { dashRetry = 0; setWsState('connected', 'ok'); };
+  ws.onmessage = ev => {
+    let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+    if (msg.type === 'clients') setClients(msg.clients);
+    else if (msg.type === 'transcript') addTranscript(String(msg.clientId), msg.speaker, msg.text);
+    else if (msg.type === 'callEnded') onCallEnded(msg);
+  };
+  ws.onclose = () => {
+    if (dash !== ws) return;
+    setWsState('reconnecting…', 'live');
+    dashTimer = setTimeout(openDashboard, Math.min(10000, 1000 * 2 ** dashRetry++));
+  };
+}
+function closeDashboard() {
+  clearTimeout(dashTimer);
+  const ws = dash; dash = null;
+  if (ws) ws.close();
+  setWsState('offline', 'bad');
 }
 
+function addTranscript(id, speaker, text) {
+  if (!text) return;
+  const list = transcripts.get(id) || [];
+  const last = list.at(-1);
+  // Live transcription arrives in small fragments. Join fragments from the same speaker.
+  if (last && speaker !== 'system' && last.speaker === speaker) last.text += text;
+  else list.push({ speaker, text });
+  transcripts.set(id, list);
+  if (id === selected) renderTranscript();
+}
+
+function renderTranscript() {
+  const box = $('transcript');
+  const list = transcripts.get(selected) || [];
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.replaceChildren();
+  if (!list.length) box.appendChild(el('div', 'muted', selected ? 'Waiting for the call to connect…' : 'Start a call to see the live transcript here.'));
+  for (const { speaker, text } of list) {
+    const line = el('div', 'line ' + speaker);
+    if (speaker !== 'system') line.appendChild(el('span', 'who', speaker === 'ai' ? 'AI:' : 'Caller:'));
+    line.appendChild(document.createTextNode(speaker === 'system' ? '• ' + text : text));
+    box.appendChild(line);
+  }
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+// ---------------- Live call panel ----------------
+const isActive = id => !!id && clients.some(c => String(c.id) === id && ACTIVE.includes(c.Status));
+const nameOf = id => { const c = clients.find(c => String(c.id) === id); return c ? (c.Name || c.Phone || 'Lead ' + id) : 'Lead ' + id; };
+
+function renderLiveSelect() {
+  const sel = $('liveSelect');
+  const active = clients.filter(c => ACTIVE.includes(c.Status));
+  sel.replaceChildren();
+  if (!active.length) sel.appendChild(el('option', '', 'No active call')).value = '';
+  for (const c of active) {
+    const o = el('option', '', `${c.Name || c.Phone} · ${c.Status}`);
+    o.value = String(c.id);
+    sel.appendChild(o);
+  }
+  if (selected && !active.some(c => String(c.id) === selected)) {
+    const o = el('option', '', nameOf(selected) + ' · ended');
+    o.value = selected;
+    sel.appendChild(o);
+  }
+  sel.value = selected;
+  const live = isActive(selected);
+  $('liveDot').className = 'dot' + (live ? ' on' : '');
+  $('listenBtn').disabled = !live;
+  $('liveHangup').disabled = !live;
+  if (!live && listening) stopListening();
+}
+
+function selectCall(id) {
+  if (id !== selected) stopListening();
+  selected = id;
+  renderLiveSelect();
+  renderTranscript();
+}
+
+function onCallEnded(msg) {
+  const id = String(msg.clientId);
+  if (id === selected) stopListening();
+  // The recording is written when the call finishes. Give S3 a moment, then refresh the list.
+  setTimeout(loadHistory, 1500);
+}
+
+setInterval(() => {
+  const t = callStart.get(selected);
+  if (!t || !isActive(selected)) { $('liveTimer').textContent = ''; return; }
+  const s = Math.floor((Date.now() - t) / 1000);
+  $('liveTimer').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}, 1000);
+
+// ---------------- Live audio listen-in ----------------
+// The server sends binary frames: byte 0 = track (1 caller, 2 AI), then 16 kHz mono PCM16 LE.
+let monitor, audioCtx, gain, listening = false;
+const nextTime = { 1: 0, 2: 0 };
+let aiSources = [];
+const levels = { 1: 0, 2: 0 };
+
+function startListening() {
+  if (!isActive(selected)) return;
+  stopListening();
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  audioCtx.resume();
+  gain = gain || audioCtx.createGain();
+  gain.gain.value = Number($('vol').value);
+  gain.connect(audioCtx.destination);
+  nextTime[1] = nextTime[2] = 0;
+  const ws = new WebSocket(wsUrl('/ws/monitor?clientId=' + encodeURIComponent(selected)));
+  ws.binaryType = 'arraybuffer';
+  monitor = ws;
+  listening = true;
+  setListenButton();
+  ws.onmessage = ev => {
+    if (typeof ev.data === 'string') {
+      if (ev.data === 'clear') { for (const s of aiSources) { try { s.stop(); } catch {} } aiSources = []; nextTime[2] = 0; }
+      return;
+    }
+    const bytes = new Uint8Array(ev.data);
+    if (bytes.length < 3) return;
+    playPcm(bytes[0], ev.data.slice(1));
+  };
+  ws.onclose = () => { if (monitor === ws) { listening = false; monitor = null; setListenButton(); } };
+}
+
+function stopListening() {
+  const ws = monitor; monitor = null; listening = false;
+  if (ws) ws.close();
+  for (const s of aiSources) { try { s.stop(); } catch {} }
+  aiSources = [];
+  setListenButton();
+}
+
+function setListenButton() {
+  const b = $('listenBtn');
+  b.textContent = listening ? 'Stop listening' : 'Listen live';
+  b.className = listening ? 'grey' : 'green';
+}
+
+function playPcm(track, buffer) {
+  const samples = new Int16Array(buffer, 0, buffer.byteLength >> 1);
+  if (!samples.length) return;
+  const audio = audioCtx.createBuffer(1, samples.length, 16000);
+  const ch = audio.getChannelData(0);
+  let peak = 0;
+  for (let i = 0; i < samples.length; i++) { const v = samples[i] / 32768; ch[i] = v; const a = Math.abs(v); if (a > peak) peak = a; }
+  levels[track] = Math.max(levels[track], peak);
+  const src = audioCtx.createBufferSource();
+  src.buffer = audio;
+  src.connect(gain);
+  const now = audioCtx.currentTime;
+  // Small jitter buffer per track. If a track falls far behind, jump back to live.
+  if (nextTime[track] < now + 0.05 || nextTime[track] > now + 1.5) nextTime[track] = now + 0.15;
+  src.start(nextTime[track]);
+  nextTime[track] += audio.duration;
+  if (track === 2) {
+    aiSources.push(src);
+    src.onended = () => { aiSources = aiSources.filter(s => s !== src); };
+  }
+}
+
+setInterval(() => {
+  for (const [track, id] of [[1, 'mClient'], [2, 'mAi']]) {
+    $(id).firstElementChild.style.width = Math.min(100, Math.round(levels[track] * 140)) + '%';
+    levels[track] *= 0.6;
+  }
+}, 100);
+
+// ---------------- Recordings & transcripts ----------------
+let history = [], shown = 25;
+
+async function loadHistory() {
+  try {
+    const { history: byPhone } = await api('/api/calls/history');
+    history = [];
+    for (const [phone, entries] of Object.entries(byPhone || {})) {
+      for (const e of entries || []) history.push({ ...e, phone });
+    }
+    history.sort((a, b) => (b.metrics?.startedAt || 0) - (a.metrics?.startedAt || 0));
+    renderHistory();
+  } catch (e) {
+    $('recList').replaceChildren(el('div', 'muted', 'Could not load recordings: ' + e.message));
+  }
+}
+
+function fmtDuration(ms) {
+  if (!ms) return '';
+  const s = Math.round(ms / 1000);
+  return Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's';
+}
+
+function renderHistory() {
+  const q = $('recSearch').value.trim().toLowerCase();
+  const onlyAudio = $('recOnly').checked;
+  const rows = history.filter(h =>
+    (!onlyAudio || h.recordingFile) &&
+    (!q || [h.clientName, h.phone, h.summary, h.transcript, h.status].join(' ').toLowerCase().includes(q)));
+  const list = $('recList');
+  list.replaceChildren();
+  if (!rows.length) list.appendChild(el('div', 'muted', onlyAudio ? 'No recordings yet. Uncheck "Only with audio" to see all calls.' : 'No calls yet.'));
+  for (const h of rows.slice(0, shown)) {
+    const box = el('div', 'rec');
+    const when = h.metrics?.startedAt ? new Date(h.metrics.startedAt).toLocaleString() : h.timestamp;
+    const head = el('div', 'row');
+    head.append(
+      el('b', '', h.clientName || 'Unknown'),
+      el('span', 'muted', h.phone),
+      el('span', 'pill ' + (h.status === 'Completed' ? 'ok' : h.status === 'Failed' ? 'bad' : ''), h.status || ''),
+      el('span', 'muted', when),
+      el('span', 'muted', fmtDuration(h.metrics?.durationMs)),
+      el('span', 'muted', h.direction || ''),
+    );
+    box.appendChild(head);
+    if (h.summary) box.appendChild(el('div', '', h.summary));
+    if (h.recordingFile) {
+      const url = '/api/recordings/' + encodeURIComponent(h.recordingFile);
+      const row = el('div', 'row');
+      const audio = el('audio');
+      audio.controls = true; audio.preload = 'none'; audio.src = url;
+      const dl = el('a', '', 'Download');
+      dl.href = url; dl.download = h.recordingFile;
+      row.append(audio, dl);
+      box.appendChild(row);
+    } else {
+      box.appendChild(el('div', 'muted', 'No recording for this call (it never connected, or was shorter than half a second).'));
+    }
+    if (h.transcript) {
+      const d = el('details');
+      d.appendChild(el('summary', 'muted', 'Transcript'));
+      d.appendChild(el('pre', '', h.transcript));
+      box.appendChild(d);
+    }
+    list.appendChild(box);
+  }
+  $('recMore').classList.toggle('hidden', rows.length <= shown);
+}
+
+// ---------------- Wiring ----------------
 $('loginBtn').onclick = async () => {
   $('loginErr').textContent = '';
   try {
@@ -175,6 +500,14 @@ $('loginBtn').onclick = async () => {
 $('pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
 $('logoutBtn').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST' }); showLogin(); };
 $('refreshBtn').onclick = load;
+$('liveSelect').onchange = e => selectCall(e.target.value);
+$('listenBtn').onclick = () => (listening ? stopListening() : startListening());
+$('liveHangup').onclick = () => selected && act('/api/calls/hangup/' + selected, {}, 'Hang up sent');
+$('vol').oninput = e => { if (gain) gain.gain.value = Number(e.target.value); };
+$('recRefresh').onclick = loadHistory;
+$('recSearch').oninput = () => { shown = 25; renderHistory(); };
+$('recOnly').onchange = () => { shown = 25; renderHistory(); };
+$('recMore').onclick = () => { shown += 25; renderHistory(); };
 
 $('addBtn').onclick = async () => {
   try {

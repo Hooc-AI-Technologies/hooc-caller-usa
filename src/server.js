@@ -230,6 +230,10 @@ function finish(a, status, reason) {
   } catch (err) {
     console.error('[History] Could not save call:', err.message);
   }
+  broadcastDashboard({
+    type: 'callEnded', clientId: client.id, attemptId: a.token, status, reason,
+    recordingFile: recordingFile || null, durationMs: metrics.durationMs,
+  });
   try {
     excelStore.updateClient(client.id, patch);
     dispatchCallCompletedWebhook({ client: snapshot, summary, transcript });
