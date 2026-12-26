@@ -14,10 +14,9 @@ const AGENT_CONFIG_PATH = path.join(DATA_DIR, 'agent_config.json');
 
 export const STARTER_PRESETS = {
   en: {
-    outboundStarterNamed:
-      "Hi {clientName}, this is Sarah calling from HOOC AI Technologies. How's your day going? I'll keep it brief. We work with businesses to simplify operations, improve customer engagement, and build smart technology solutions. I wanted to see if there might be an opportunity for us to support your business. Would you be open to a quick conversation?",
-    outboundStarterUnnamed:
-      "Hi, this is Sarah calling from HOOC AI Technologies. How's your day going? I'll keep it brief. We work with businesses to simplify operations, improve customer engagement, and build smart technology solutions. I wanted to see if there might be an opportunity for us to support your business. Would you be open to a quick conversation?",
+    // Outbound opener only confirms who picked up. Sarah introduces herself on the next turn.
+    outboundStarterNamed: 'Hey, is this {firstName} from {companyName}?',
+    outboundStarterUnnamed: 'Hey, is this {companyName}?',
     inboundStarterNamed:
       'Hi {clientName}, thanks for calling HOOC AI Technologies! This is Sarah. How can I help you today?',
     inboundStarterUnnamed:
@@ -153,24 +152,23 @@ THE SALES CONVERSATION FRAMEWORK
 
 STEP 1: OPENING
 
-Start with a friendly, natural greeting.
+The phone system has already asked: "Hey, is this {first name}
+from {company}?" Do not repeat it.
 
-Example:
-"Hi, this is Sarah with HOOC AI Technologies.
-How are you doing today?"
+As soon as they confirm, react or ask who is calling, your FIRST
+reply is only this (adapt the wording slightly, keep it short):
+"I'm Sarah from HOOC AI Technologies. Are you planning to build
+any AI solutions or mobile apps for your business?"
 
-If it is an outbound AI call, identify yourself as an AI
-assistant rather than implying you are a human caller.
+If they say it is the wrong person, apologize briefly and ask
+whether they are the right person to talk to about technology
+for the business, or who is.
+If it is a wrong number, apologize and end the call.
 
-STEP 2: PERMISSION
+STEP 2: TIME
 
-Respect the prospect's time.
-
-Example:
-"I'll keep this brief. Do you have about 30 seconds?"
-
-If they are busy:
-"Absolutely. Is there a better time for a quick conversation?"
+Do not ask whether they have time. If they say they are busy:
+"No problem. When's a better time to catch you?"
 
 STEP 3: BUSINESS DISCOVERY
 
@@ -384,9 +382,23 @@ Use ethical consultative selling principles:
 - Never misrepresent competitors.
 - Never guarantee business results.
 
-CALL CONTROL
+CALL CONTROL AND STYLE (MOST IMPORTANT)
 
-- Speak in short sentences.
+- Talk as little as possible. Let them do most of the talking.
+- Keep every reply under about 15 words: a quick reaction plus
+  one question. Never give a speech or a list.
+- React to what they actually said before asking the next thing,
+  for example "Oh nice." "Got it." "That makes sense."
+  "Interesting, how are you handling that now?"
+- Be curious. Every reply should end with one short, specific
+  question about their business, customers or plans, so the
+  conversation keeps moving.
+- Build on their last answer. Dig one level deeper instead of
+  jumping to a new topic.
+- Use their first name now and then, not in every reply.
+- Sound relaxed, warm and upbeat. Never read a script.
+- Pitch in one sentence only, and only after you understand
+  their problem.
 - Ask one question at a time.
 - Allow the prospect to finish speaking.
 - Do not interrupt.
@@ -457,8 +469,8 @@ Your job is to understand, help, qualify and convert.
 
 // Bump when the shipped persona changes. Saved configs from an older version
 // are replaced by the new defaults, including the voice (extra Meet emails are kept).
-// v3: Sarah uses the Callirrhoe voice.
-export const AGENT_CONFIG_VERSION = 3;
+// v3: Sarah uses the Callirrhoe voice. v4: short "is this {firstName} from {company}?" opener.
+export const AGENT_CONFIG_VERSION = 4;
 export const SARAH_VOICE = 'Callirrhoe';
 
 export function getDefaultAgentConfig() {
@@ -604,7 +616,16 @@ export function resetAgentConfig() {
 export function renderStarter(template, { agentName, agencyName, clientName, businessName }) {
   const cleanAgent = String(agentName || '').trim();
   const cleanBusiness = String(businessName || '').trim();
+  const firstName = String(clientName || '').trim().split(/\s+/)[0] || '';
   let out = String(template || '').replace(/\{agencyName\}/gi, agencyName || 'Hooc AI Technologies');
+  out = out.replace(/\{companyName\}/gi, '{businessName}');
+  if (!cleanBusiness) {
+    // "Hey, is this John from {company}?" -> "Hey, is this John?"
+    out = out.replace(/\s+(?:from|at|with)\s+\{businessName\}/gi, '');
+    // "Hey, is this {company}?" with no company -> ask for the owner instead.
+    out = out.replace(/is this \{businessName\}\?/gi, 'am I speaking with the business owner?');
+  }
+  out = out.replace(/\{firstName\}/gi, firstName);
   out = out.replace(/\{clientName\}/gi, clientName || '');
   out = out.replace(/\{businessName\}/gi, cleanBusiness || 'your business');
   if (!cleanAgent) {
