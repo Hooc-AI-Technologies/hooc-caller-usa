@@ -456,8 +456,10 @@ Your job is to understand, help, qualify and convert.
 `;
 
 // Bump when the shipped persona changes. Saved configs from an older version
-// are replaced by the new defaults (voice and extra Meet emails are kept).
-export const AGENT_CONFIG_VERSION = 2;
+// are replaced by the new defaults, including the voice (extra Meet emails are kept).
+// v3: Sarah uses the Callirrhoe voice.
+export const AGENT_CONFIG_VERSION = 3;
+export const SARAH_VOICE = 'Callirrhoe';
 
 export function getDefaultAgentConfig() {
   const presets = getStarterPresetsForLanguage('en');
@@ -466,7 +468,7 @@ export function getDefaultAgentConfig() {
     agentName: 'Sarah Talk',
     agencyName: 'HOOC AI Technologies Private Limited',
     defaultLanguageMode: 'en',
-    voiceName: (process.env.GEMINI_VOICE || 'Sulafat').trim(),
+    voiceName: SARAH_VOICE,
     ...presets,
     customInstructions: SARAH_INSTRUCTIONS.trim(),
     extraMeetEmails: parseEmailList(process.env.MEET_EXTRA_EMAILS || ''),
@@ -477,7 +479,7 @@ export function getDefaultAgentConfig() {
 let cachedConfig = null;
 
 // Older saved configs (Ananya, Hindi/auto, empty instructions) would override the
-// English-only Sarah persona. Replace them, keeping the operator's voice and emails.
+// English-only Sarah persona. Replace them, keeping the operator's extra Meet emails.
 function upgrade(saved) {
   const defaults = getDefaultAgentConfig();
   if (!saved || typeof saved !== 'object') return { config: defaults, upgraded: false };
@@ -487,7 +489,6 @@ function upgrade(saved) {
   return {
     config: {
       ...defaults,
-      ...(isValidGeminiVoice(saved.voiceName) ? { voiceName: saved.voiceName } : {}),
       ...(Array.isArray(saved.extraMeetEmails) && saved.extraMeetEmails.length ? { extraMeetEmails: saved.extraMeetEmails } : {}),
     },
     upgraded: true,
