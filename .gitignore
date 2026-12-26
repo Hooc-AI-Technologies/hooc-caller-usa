@@ -4,3 +4,4 @@ data/*
 !data/company_knowledge.json
 uploads/
 *.log
+.env.example
