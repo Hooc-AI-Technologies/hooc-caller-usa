@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: hooc-caller-backend
+    container_name: hooc-caller-usa-backend
     restart: unless-stopped
     ports:
       - "5089:5089"
