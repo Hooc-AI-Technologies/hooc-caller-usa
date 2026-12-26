@@ -1,0 +1,441 @@
+{
+  "company": {
+    "name": "Hooc AI Technologies",
+    "summary": "From mission-critical defense & government systems to high-scale consumer super apps, we engineer software tailored to each sector's compliance, scale, and user expectations.",
+    "stats": {
+      "industries": "50+",
+      "projects": "730+",
+      "clients": "50+"
+    }
+  },
+  "industries": [
+    {
+      "name": "UP Pharmacy & Medical Store Compliance Website (UP FSDA Order - 1 Oct 2026)",
+      "description": "FOR MEDICAL SHOPS / PHARMACIES / CHEMISTS ONLY: Under the UP FSDA order dated 1 October 2026, every retail pharmacy in Uttar Pradesh must maintain a public website showing pharmacy name, drug licence number(s), licence holder name and address, appointed pharmacist name/registration/photo, and medicine stock updated at least weekly, with the website URL and a scannable QR code displayed prominently at the counter. Hospital pharmacies must additionally publish each medicine's manufacturer, brand name, generic name, PTR (purchase price), and PTC (selling price)."
+    },
+    {
+      "name": "Defense & Government",
+      "description": "Mission-critical systems for police, civil administration, and citizen services. Built for scale, security, and public accountability. Clients include Rajasthan Police and UP Government.",
+      "projects": 22,
+      "clients": 5,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Defense%20%26%20Government"
+    },
+    {
+      "name": "Healthcare",
+      "description": "Patient engagement platforms, hospital management systems, and AI-powered diagnostics tools designed for regulated healthcare environments.",
+      "projects": 12,
+      "clients": 6,
+      "clutchRating": 5,
+      "url": "https://hoocaitechnologies.com/projects?industry=Healthcare"
+    },
+    {
+      "name": "Education & Edtech",
+      "description": "Learning platforms, assessment tools, and institutional portals that engage students and empower educators at scale.",
+      "projects": 16,
+      "clients": 7,
+      "clutchRating": 5,
+      "url": "https://hoocaitechnologies.com/projects?industry=Education%20%26%20Edtech"
+    },
+    {
+      "name": "Dating & Matrimony",
+      "description": "Secure and engaging matchmaking platforms with advanced search filters, private communication, and user verification systems.",
+      "projects": 8,
+      "clients": 5,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Dating%20%26%20Matrimony"
+    },
+    {
+      "name": "SAAS and CRMs",
+      "description": "Custom SaaS platforms and CRM solutions designed for specialized workflows, multi-tenancy, and seamless integration with existing tools.",
+      "projects": 14,
+      "clients": 8,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=SAAS%20and%20CRMs"
+    },
+    {
+      "name": "Astrology",
+      "description": "Digital platforms designed for astrology consultations, personalized recommendation systems, and spiritual engagement for users worldwide.",
+      "projects": 10,
+      "clients": 4,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Astrology"
+    },
+    {
+      "name": "E-commerce and Super Apps",
+      "description": "End-to-end commerce platforms, recommendation engines, and customer intelligence tools for brands selling at scale.",
+      "projects": 18,
+      "clients": 9,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=E-commerce%20and%20Super%20Apps"
+    },
+    {
+      "name": "Service Booking Apps",
+      "description": "Comprehensive booking systems for service-based businesses, featuring real-time scheduling, payment integration, and provider management.",
+      "projects": 12,
+      "clients": 6,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Service%20Booking%20Apps"
+    },
+    {
+      "name": "Ride Booking and Travel Apps",
+      "description": "Scalable mobility solutions and travel platforms with real-time tracking, intelligent routing, and seamless booking experiences.",
+      "projects": 9,
+      "clients": 4,
+      "clutchRating": 4.7,
+      "url": "https://hoocaitechnologies.com/projects?industry=Ride%20Booking%20and%20Travel%20Apps"
+    },
+    {
+      "name": "NGO and Social Welfare",
+      "description": "Digital platforms for non-profits focusing on donor management, campaign tracking, and transparency in social impact initiatives.",
+      "projects": 7,
+      "clients": 5,
+      "clutchRating": 5,
+      "url": "https://hoocaitechnologies.com/projects?industry=NGO%20and%20Social%20Welfare"
+    },
+    {
+      "name": "Food Delivery Apps",
+      "description": "End-to-end delivery ecosystems with real-time order tracking, merchant dashboards, and optimized logistics for quick commerce.",
+      "projects": 11,
+      "clients": 5,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Food%20Delivery%20Apps"
+    },
+    {
+      "name": "FinTech & Digital Payments",
+      "description": "Payment gateways, digital wallets, UPI integrations, and automated reconciliation platforms built for high-volume financial transactions.",
+      "projects": 31,
+      "clients": 11,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=FinTech%20%26%20Digital%20Payments"
+    },
+    {
+      "name": "Logistics & Supply Chain",
+      "description": "End-to-end shipment tracking, route optimization, and warehouse dispatch software for freight and last-mile operators.",
+      "projects": 23,
+      "clients": 9,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Logistics%20%26%20Supply%20Chain"
+    },
+    {
+      "name": "Real Estate & PropTech",
+      "description": "Property listing portals, virtual tour experiences, broker CRMs, and tenant management platforms.",
+      "projects": 24,
+      "clients": 10,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Real%20Estate%20%26%20PropTech"
+    },
+    {
+      "name": "Retail & Omnichannel POS",
+      "description": "Point-of-sale systems, loyalty apps, and unified inventory management connecting physical stores with online storefronts.",
+      "projects": 27,
+      "clients": 11,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Retail%20%26%20Omnichannel%20POS"
+    },
+    {
+      "name": "Manufacturing & Industrial IoT",
+      "description": "Factory floor monitoring, predictive maintenance dashboards, and production planning ERPs for modern manufacturers.",
+      "projects": 16,
+      "clients": 6,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Manufacturing%20%26%20Industrial%20IoT"
+    },
+    {
+      "name": "Automotive & EV Mobility",
+      "description": "Connected vehicle dashboards, EV charging station locators, and dealership service booking platforms.",
+      "projects": 14,
+      "clients": 5,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Automotive%20%26%20EV%20Mobility"
+    },
+    {
+      "name": "Hospitality & Hotels",
+      "description": "Direct booking engines, contactless check-in apps, and guest concierge platforms for hotels and resorts.",
+      "projects": 18,
+      "clients": 7,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Hospitality%20%26%20Hotels"
+    },
+    {
+      "name": "Media & OTT Streaming",
+      "description": "High-concurrency video streaming platforms, creator monetization tools, and content distribution pipelines.",
+      "projects": 15,
+      "clients": 6,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Media%20%26%20OTT%20Streaming"
+    },
+    {
+      "name": "Gaming & Esports",
+      "description": "Multiplayer matchmaking backends, tournament brackets, leaderboards, and interactive 3D/VR gaming experiences.",
+      "projects": 11,
+      "clients": 4,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Gaming%20%26%20Esports"
+    },
+    {
+      "name": "LegalTech & Compliance",
+      "description": "Contract lifecycle management, AI legal research assistants, and automated regulatory compliance workflows.",
+      "projects": 12,
+      "clients": 5,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=LegalTech%20%26%20Compliance"
+    },
+    {
+      "name": "HRTech & Recruitment",
+      "description": "Applicant tracking systems, AI candidate screening, payroll automation, and employee engagement portals.",
+      "projects": 19,
+      "clients": 8,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=HRTech%20%26%20Recruitment"
+    },
+    {
+      "name": "InsurTech",
+      "description": "Digital policy issuance, instant claim processing workflows, and AI underwriting tools for modern insurers.",
+      "projects": 13,
+      "clients": 4,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=InsurTech"
+    },
+    {
+      "name": "AgriTech & Mandi Platforms",
+      "description": "Farm-to-market trading portals, crop advisory apps, and agri-commodity logistics built for rural and commercial scale.",
+      "projects": 17,
+      "clients": 6,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=AgriTech%20%26%20Mandi%20Platforms"
+    },
+    {
+      "name": "Energy & CleanTech",
+      "description": "Smart grid analytics, solar asset monitoring, and carbon footprint tracking dashboards for energy enterprises.",
+      "projects": 11,
+      "clients": 4,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Energy%20%26%20CleanTech"
+    },
+    {
+      "name": "Telecom & Connectivity",
+      "description": "Subscriber self-care apps, billing mediation systems, and network telemetry dashboards for telecom providers.",
+      "projects": 9,
+      "clients": 3,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Telecom%20%26%20Connectivity"
+    },
+    {
+      "name": "Cybersecurity",
+      "description": "Threat monitoring consoles, zero-trust identity portals, and automated vulnerability reporting tools.",
+      "projects": 14,
+      "clients": 5,
+      "clutchRating": 5,
+      "url": "https://hoocaitechnologies.com/projects?industry=Cybersecurity"
+    },
+    {
+      "name": "Pharmaceuticals & Biotech",
+      "description": "Clinical trial data platforms, pharmacy supply tracking, and compliant lab workflow applications.",
+      "projects": 15,
+      "clients": 5,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Pharmaceuticals%20%26%20Biotech"
+    },
+    {
+      "name": "Veterinary & Pet Care",
+      "description": "Tele-vet consultation apps, pet health record systems, and automated vaccination reminder platforms.",
+      "projects": 8,
+      "clients": 3,
+      "clutchRating": 5,
+      "url": "https://hoocaitechnologies.com/projects?industry=Veterinary%20%26%20Pet%20Care"
+    },
+    {
+      "name": "Fitness & Wellness",
+      "description": "Workout coaching apps, wearable device sync, nutrition trackers, and studio membership platforms.",
+      "projects": 21,
+      "clients": 9,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Fitness%20%26%20Wellness"
+    },
+    {
+      "name": "Beauty & Salon Tech",
+      "description": "Salon appointment scheduling, stylist CRM, and personalized skincare recommendation apps.",
+      "projects": 16,
+      "clients": 6,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Beauty%20%26%20Salon%20Tech"
+    },
+    {
+      "name": "Fashion & Apparel",
+      "description": "D2C fashion storefronts, AR try-on experiences, and size-recommendation engines for apparel brands.",
+      "projects": 22,
+      "clients": 9,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Fashion%20%26%20Apparel"
+    },
+    {
+      "name": "Jewelry & Luxury Retail",
+      "description": "Bespoke catalog showcases, custom order configurators, and high-trust clienteling apps for luxury brands.",
+      "projects": 9,
+      "clients": 4,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Jewelry%20%26%20Luxury%20Retail"
+    },
+    {
+      "name": "Construction & Architecture",
+      "description": "Site progress tracking, BOQ estimation tools, and contractor collaboration portals for infrastructure projects.",
+      "projects": 13,
+      "clients": 5,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Construction%20%26%20Architecture"
+    },
+    {
+      "name": "Interior Design & Home Decor",
+      "description": "3D room visualizers, vendor procurement trackers, and client approval portals for design studios.",
+      "projects": 11,
+      "clients": 4,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Interior%20Design%20%26%20Home%20Decor"
+    },
+    {
+      "name": "Events & Ticketing",
+      "description": "QR ticketing systems, live event schedules, exhibitor portals, and attendee networking apps.",
+      "projects": 17,
+      "clients": 7,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Events%20%26%20Ticketing"
+    },
+    {
+      "name": "Sports & Fantasy Leagues",
+      "description": "Live match scoring APIs, fan engagement apps, and academy management platforms.",
+      "projects": 10,
+      "clients": 4,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Sports%20%26%20Fantasy%20Leagues"
+    },
+    {
+      "name": "Music & Audio Tech",
+      "description": "Audio streaming apps, podcast distribution tools, and royalty analytics dashboards.",
+      "projects": 8,
+      "clients": 3,
+      "clutchRating": 4.7,
+      "url": "https://hoocaitechnologies.com/projects?industry=Music%20%26%20Audio%20Tech"
+    },
+    {
+      "name": "Publishing & Digital News",
+      "description": "High-speed editorial CMS platforms, paywall subscriptions, and personalized news aggregation apps.",
+      "projects": 12,
+      "clients": 5,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Publishing%20%26%20Digital%20News"
+    },
+    {
+      "name": "Aviation & Aerospace",
+      "description": "Flight crew scheduling, maintenance compliance logs, and charter booking platforms.",
+      "projects": 5,
+      "clients": 2,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Aviation%20%26%20Aerospace"
+    },
+    {
+      "name": "Maritime & Port Logistics",
+      "description": "Container manifest tracking, port clearance workflows, and vessel telemetry dashboards.",
+      "projects": 6,
+      "clients": 2,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Maritime%20%26%20Port%20Logistics"
+    },
+    {
+      "name": "Mining & Metals",
+      "description": "Fleet dispatch tracking, safety compliance reporting, and mineral inventory ERPs.",
+      "projects": 5,
+      "clients": 2,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Mining%20%26%20Metals"
+    },
+    {
+      "name": "Chemicals & Polymers",
+      "description": "B2B commodity marketplaces, batch quality tracking, and distributor order portals.",
+      "projects": 9,
+      "clients": 3,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Chemicals%20%26%20Polymers"
+    },
+    {
+      "name": "Banking & WealthTech",
+      "description": "Mobile banking apps, portfolio analytics, KYC onboarding, and advisory dashboards.",
+      "projects": 18,
+      "clients": 6,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Banking%20%26%20WealthTech"
+    },
+    {
+      "name": "Blockchain & Web3",
+      "description": "Smart contract integrations, non-custodial wallets, tokenization platforms, and decentralized marketplaces.",
+      "projects": 15,
+      "clients": 6,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Blockchain%20%26%20Web3"
+    },
+    {
+      "name": "Accounting & TaxTech",
+      "description": "Automated GST/VAT invoicing, expense reconciliation, and multi-entity financial reporting tools.",
+      "projects": 21,
+      "clients": 8,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Accounting%20%26%20TaxTech"
+    },
+    {
+      "name": "Warehousing & Fulfillment",
+      "description": "Barcode/RFID inventory systems, pick-pack-ship workflows, and multi-warehouse stock sync.",
+      "projects": 14,
+      "clients": 5,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Warehousing%20%26%20Fulfillment"
+    },
+    {
+      "name": "Fleet & Telematics",
+      "description": "Live GPS vehicle tracking, fuel efficiency analytics, and driver safety scoring platforms.",
+      "projects": 12,
+      "clients": 5,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Fleet%20%26%20Telematics"
+    },
+    {
+      "name": "On-Demand Home Services",
+      "description": "Hyperlocal technician booking apps, live job tracking, and service marketplace platforms.",
+      "projects": 19,
+      "clients": 7,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=On-Demand%20Home%20Services"
+    },
+    {
+      "name": "Childcare & Parenting",
+      "description": "Daycare communication apps, milestone trackers, and parent community platforms.",
+      "projects": 7,
+      "clients": 3,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Childcare%20%26%20Parenting"
+    },
+    {
+      "name": "Senior Care & Assisted Living",
+      "description": "Caregiver coordination portals, medication reminders, and family health update apps.",
+      "projects": 6,
+      "clients": 2,
+      "clutchRating": 5,
+      "url": "https://hoocaitechnologies.com/projects?industry=Senior%20Care%20%26%20Assisted%20Living"
+    },
+    {
+      "name": "Co-Working & Facility Tech",
+      "description": "Desk and meeting room booking apps, visitor access passes, and automated workspace billing.",
+      "projects": 11,
+      "clients": 4,
+      "clutchRating": 4.8,
+      "url": "https://hoocaitechnologies.com/projects?industry=Co-Working%20%26%20Facility%20Tech"
+    },
+    {
+      "name": "Community & Cultural Platforms",
+      "description": "Member directories, event calendars, donation portals, and community engagement apps.",
+      "projects": 14,
+      "clients": 5,
+      "clutchRating": 4.9,
+      "url": "https://hoocaitechnologies.com/projects?industry=Community%20%26%20Cultural%20Platforms"
+    }
+  ]
+}

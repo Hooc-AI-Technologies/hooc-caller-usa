@@ -1,0 +1,6 @@
+node_modules/
+.env
+data/*
+!data/company_knowledge.json
+uploads/
+*.log
