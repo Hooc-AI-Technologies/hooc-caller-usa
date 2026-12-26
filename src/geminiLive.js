@@ -98,20 +98,6 @@ export function openingFor(client, language, direction) {
   const named = hasKnownName(client.Name);
   const mode = language || cfg.defaultLanguageMode;
   const businessName = String(client.Company || '').trim();
-  if (direction === 'outbound') {
-    const template = mode === 'en'
-      ? (businessName
-          ? 'Hi, {agentName} speaking—am I talking to {businessName}?'
-          : named
-            ? 'Hi, {agentName} speaking—am I talking to {clientName}?'
-            : 'Hi, {agentName} speaking—am I talking to the business owner?')
-      : (businessName
-          ? 'Hi, main {agentName} bol rahi hoon, kya aap {businessName} se bol rahe hain?'
-          : named
-            ? 'Hi, main {agentName} bol rahi hoon, kya main {clientName} ji se baat kar rahi hoon?'
-            : 'Hi, main {agentName} bol rahi hoon, kya aap business owner bol rahe hain?');
-    return renderStarter(template, { ...cfg, clientName: named ? client.Name : '', businessName });
-  }
   const key = direction + (named ? 'StarterNamed' : 'StarterUnnamed');
   const template = cfg[key];
   const variables = { ...cfg, clientName: named ? client.Name : '', businessName };
