@@ -345,6 +345,22 @@ function buildTools(googleConnected) {
   return [{ functionDeclarations: declarations }];
 }
 
+// Gemini Live fixes speech detection when the session opens, so the early-call
+// profile is swapped for the normal one by reopening the session (see retune).
+export const EARLY_SENSITIVITY_MS = 30_000;
+export function activityDetection(early) {
+  if (early) {
+    return {
+      disabled: false,
+      startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
+      endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
+      prefixPaddingMs: 100, silenceDurationMs: 300,
+    };
+  }
+  // Normal: leave sensitivities and timings at the Gemini defaults.
+  return { disabled: false };
+}
+
 export async function createGeminiLiveCallSession({
   client, languageMode, direction = 'outbound', opening, test = false, signal,
   onAudio, onMark, onInterrupt, onTranscript, onEndCall, onError,
@@ -361,7 +377,7 @@ export async function createGeminiLiveCallSession({
   const model = intro.model || phoneModel();
   const voiceName = intro.voiceName || cfg.voiceName;
   let session, closed = false, reconnecting = false, generation = 0;
-  let recoveryTimer, lastBooking;
+  let recoveryTimer, lastBooking, earlyTimer, earlyCall = true, queued = false;
   let latest = { ...client };
   let pendingMeet = '', callSummary = '';
   const context = [];
@@ -382,6 +398,7 @@ export async function createGeminiLiveCallSession({
     if (closed) return;
     closed = true;
     clearTimeout(recoveryTimer);
+    clearTimeout(earlyTimer);
     flow.stop();
     signal?.removeEventListener('abort', close);
     recovery.stop();
@@ -414,6 +431,31 @@ export async function createGeminiLiveCallSession({
       if (flow.state === 'listening' && !recoveryAudio) {
         session.sendRealtimeInput({ text: 'Connection restored. Briefly check if they are still there without reintroducing yourself.' });
       }
+    }).catch(fail);
+  }
+  // After the first 30 seconds, reopen the session with normal sensitivity.
+  // Wait for a quiet moment so the swap never lands mid-sentence. Customer
+  // audio is queued during the swap and delivered in order afterwards.
+  let retuneTries = 0;
+  function retune() {
+    if (closed || !earlyCall) return;
+    if (reconnecting || !flow.idle) {
+      if (++retuneTries > 20) { earlyCall = false; return; } // keep the live session
+      earlyTimer = setTimeout(retune, 1000);
+      return;
+    }
+    earlyCall = false;
+    reconnecting = true;
+    queued = true;
+    generation++;
+    try { session.close(); } catch {}
+    session = null;
+    recoveryTimer = setTimeout(() => fail(new Error('Sensitivity switch timed out')), 6000);
+    open(true).then(() => {
+      if (closed) return;
+      clearTimeout(recoveryTimer);
+      reconnecting = false;
+      recovery.start();
     }).catch(fail);
   }
   function update(patch) {
@@ -554,12 +596,7 @@ export async function createGeminiLiveCallSession({
     const config = {
       responseModalities: [Modality.AUDIO],
       ...liveVoiceConfig(model, voiceName, language),
-      realtimeInputConfig: { automaticActivityDetection: {
-        disabled: false,
-        startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
-        endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-        prefixPaddingMs: 250, silenceDurationMs: 650,
-      } },
+      realtimeInputConfig: { automaticActivityDetection: activityDetection(earlyCall) },
       inputAudioTranscription: {}, outputAudioTranscription: {},
       systemInstruction: { parts: [{ text: buildSystemInstruction(latest, language,
         memory + (resume ? '\nCurrent call (continue without repeating): ' + context.join(' ') : ''),
@@ -629,6 +666,8 @@ export async function createGeminiLiveCallSession({
     if (!closed) {
       log(`Connected to Gemini Live (${model}, ${language}, ${voiceName})`);
       flow.start(intro.audio);
+      earlyTimer = setTimeout(retune, EARLY_SENSITIVITY_MS);
+      earlyTimer.unref?.();
     }
   } catch (err) { close(); throw err; }
   return {
@@ -636,7 +675,7 @@ export async function createGeminiLiveCallSession({
       if (closed || flow.state === 'closing') return;
       flow.observe(pcm);
       if (reconnecting) recoveryAudio = true;
-      if (metrics.reconnects) recovery.push(pcm);
+      if (metrics.reconnects || queued) recovery.push(pcm);
       else send(pcm);
     },
     acknowledge: flow.acknowledge,

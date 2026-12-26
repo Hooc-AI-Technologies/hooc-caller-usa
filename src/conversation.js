@@ -299,6 +299,7 @@ export function createConversation({ outbound, opener, speak, send, mark, clear,
     get toolsAllowed() { return !ended && state === 'listening' && !suppress; },
     get human() { return human || humanCandidate; },
     get state() { return state; },
+    get idle() { return !ended && state === 'listening' && !player.busy && !generating; },
     closeAfterSpeech() {
       state = 'closing';
       cancel('idle', 'open', 'nudge');
