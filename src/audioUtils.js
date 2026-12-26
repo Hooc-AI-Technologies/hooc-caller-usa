@@ -98,25 +98,40 @@ const DECIMATE_TAPS = (() => {
   return taps.map(t => t / sum);
 })();
 
-export function downsample24kTo8k(pcmBuffer) {
-  const inputSamples = Math.floor(pcmBuffer.length / 2);
-  const outputSamples = Math.floor(inputSamples / 3);
-  const out = Buffer.allocUnsafe(outputSamples * 2);
-  const half = (DECIMATE_TAPS.length - 1) / 2;
-  for (let o = 0; o < outputSamples; o++) {
-    const center = o * 3;
-    let acc = 0;
-    for (let t = 0; t < DECIMATE_TAPS.length; t++) {
-      const idx = Math.min(inputSamples - 1, Math.max(0, center + t - half));
-      acc += DECIMATE_TAPS[t] * pcmBuffer.readInt16LE(idx * 2);
+// Streaming 24 kHz -> 8 kHz decimator. Keeps filter history and leftover
+// samples between chunks, so chunk boundaries never click and tiny chunks
+// are carried over instead of producing empty output.
+export function createDownsampler24kTo8k() {
+  const taps = DECIMATE_TAPS.length;
+  let history = new Float64Array(0); // trailing input samples not yet consumed
+  return function downsample(pcmBuffer) {
+    const n = Math.floor(pcmBuffer.length / 2);
+    const buf = new Float64Array(history.length + n);
+    buf.set(history);
+    for (let i = 0; i < n; i++) buf[history.length + i] = pcmBuffer.readInt16LE(i * 2);
+    const outputSamples = buf.length >= taps ? Math.floor((buf.length - taps) / 3) + 1 : 0;
+    const out = Buffer.allocUnsafe(outputSamples * 2);
+    for (let o = 0; o < outputSamples; o++) {
+      let acc = 0;
+      for (let t = 0; t < taps; t++) acc += DECIMATE_TAPS[t] * buf[o * 3 + t];
+      out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(acc))), o * 2);
     }
-    out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(acc))), o * 2);
-  }
-  return out;
+    history = buf.slice(outputSamples * 3);
+    return out;
+  };
+}
+
+// Returns '' when there is not enough audio yet. Callers must skip sending then:
+// Twilio closes the stream (error 31951) on an empty media payload.
+export function createTwilioOutputConverter() {
+  const downsample = createDownsampler24kTo8k();
+  return pcm24kBuffer => {
+    const pcm8k = downsample(pcm24kBuffer);
+    return pcm8k.length ? pcm16ToMulaw(pcm8k).toString('base64') : '';
+  };
 }
 
 export function geminiPcm24kToTwilioMulawBase64(pcm24kBuffer) {
-  const pcm8k = downsample24kTo8k(pcm24kBuffer);
-  const mulaw = pcm16ToMulaw(pcm8k);
-  return mulaw.toString('base64');
+  const pcm8k = resamplePcm16(pcm24kBuffer, 24000, 8000);
+  return pcm16ToMulaw(pcm8k).toString('base64');
 }

@@ -50,7 +50,7 @@ import { createDuplexPractice } from './duplexSales.js';
 import { FLASH_LIVE, GEMINI_4_LIVE, phoneModel } from './liveModels.js';
 import {
   twilioMulawToGeminiPcm16,
-  geminiPcm24kToTwilioMulawBase64,
+  createTwilioOutputConverter,
   resamplePcm16,
 } from './audioUtils.js';
 import {
@@ -861,6 +861,7 @@ function attachBridge(ws, provider, initial) {
     if (maxSeconds > 0) a.maxTimer = setTimeout(() => terminate(a, undefined, 'Call duration limit'), maxSeconds * 1000);
     if (!test) a.recorder = createCallRecorder({ clientId: id });
     a.input = createInputQueue(pcm => a.live.sendPcm16k(pcm), reason => terminate(a, 'Failed', reason));
+    const toTwilio = createTwilioOutputConverter();
     createGeminiLiveCallSession({
       client, languageMode: a.language, direction: a.direction, opening: a.opening,
       signal: a.abort.signal, test, metrics, onTranscript: a.log,
@@ -876,7 +877,10 @@ function attachBridge(ws, provider, initial) {
         broadcastLiveAudio(id, 2, pcm16);
         a.recorder?.addAiPcm16k(pcm16);
         if (browser) ws.send(pcm, { binary: true });
-        else send({ event: 'media', streamSid: streamId, media: { payload: geminiPcm24kToTwilioMulawBase64(pcm) } });
+        else {
+          const payload = toTwilio(pcm);
+          if (payload) send({ event: 'media', streamSid: streamId, media: { payload } });
+        }
       },
       onMark(name) {
         if (browser) send({ type: 'mark', name });
