@@ -10,8 +10,7 @@ import { GoogleGenAI } from '@google/genai';
 mock.module('dotenv/config', {});
 Object.assign(process.env, {
   MONGODB_URI: '', GEMINI_API_KEY: 'test', GEMINI_LIVE_MODEL: 'gemini-3.1-flash-live-preview', PUBLIC_URL: 'https://example.invalid',
-  PLIVO_AUTH_ID: 'test', PLIVO_AUTH_TOKEN: 'test', PLIVO_PHONE_NUMBER: 'test',
-  TELEPHONY_PROVIDER: 'plivo', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '',
+  GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '',
 });
 const stub = (file, namedExports) => mock.module('../src/' + file + '.js', { namedExports });
 let row = { id: 1, Name: 'Test', Phone: '5550000000', Status: 'Pending' };
@@ -32,7 +31,10 @@ stub('apiConfig', {
 });
 stub('twilioClient', {
   isTwilioConfigured: () => true, placeTwilioCall: async () => ({ sid: 'CA-test' }),
-  hangupTwilioCall: async (sid, pending) => provider.push({ sid, pending }),
+  hangupTwilioCall: async (sid, pending) => {
+    if (failDelete) throw new Error('Twilio 503');
+    provider.push({ sid, pending });
+  },
   buildStreamTwiml: () => '<Response/>',
 });
 let failDelete = false, failPreview = false, holdPreview = false;
@@ -51,11 +53,7 @@ mock.method(globalThis, 'fetch', async (url, options) => {
       path ? { auth_token: 'auth_tokens/mock-token' } : { id: 'fake-session' },
       { status: duplexStatus });
   }
-  assert.ok(url.startsWith('https://api.plivo.com/'));
-  provider.push({ url, options });
-  return new Response(JSON.stringify({ request_uuid: 'req' }), {
-    status: failDelete && options.method === 'DELETE' ? 503 : 200,
-  });
+  assert.fail('Unexpected outbound fetch: ' + url);
 });
 mock.method(Object.getPrototypeOf(new GoogleGenAI({ apiKey: 'test' }).live), 'connect', async params => {
   const s = { ...params, inputs: [], closed: false,
@@ -125,32 +123,30 @@ test('local HTTP, provider callbacks, websocket startup and hangup', { timeout: 
   assert.ok(first.attemptId);
   assert.equal((await start()).status, 400);
   const query = '?clientId=1&attempt=' + first.attemptId;
-  const xml = await (await post('/plivo/answer' + query, { CallUUID: 'live' })).text();
-  assert.ok(xml.includes('/ws/plivo/1/' + first.attemptId));
-  const ws = await socket('/ws/plivo/1/' + first.attemptId);
+  await post('/twiml' + query, { CallSid: 'live' });
+  const ws = await socket('/ws/twilio');
   const messages = [];
   ws.on('message', data => messages.push(JSON.parse(data)));
-  ws.send(JSON.stringify({ event: 'start', start: { streamId: 's', callId: 'live' } }));
+  ws.send(JSON.stringify({ event: 'start', start: { streamSid: 's', callSid: 'live', customParameters: { clientId: '1', attempt: first.attemptId } } }));
   ws.send(JSON.stringify({ event: 'media', media: { payload: Buffer.alloc(640).toString('base64') } }));
   await waitFor(() => sessions[0]?.inputs.length);
   assert.equal(row.Status, 'In Progress');
-  await waitFor(() => messages.some(m => m.event === 'checkpoint'));
-  ws.send(JSON.stringify({ event: 'playedStream', name: messages.at(-1).name }));
+  await waitFor(() => messages.some(m => m.event === 'mark'));
+  ws.send(JSON.stringify({ event: 'mark', mark: { name: messages.findLast(m => m.event === 'mark').mark.name } }));
   failDelete = true;
   assert.equal((await hangup()).status, 502);
   assert.equal(row.Status, 'In Progress');
   failDelete = false;
   assert.equal((await hangup()).status, 200);
-  assert.ok(provider.at(-1).url.endsWith('/Call/live/'));
+  assert.deepEqual(provider.at(-1), { sid: 'live', pending: false });
   assert.equal(attempts.length, 1);
   assert.equal(webhooks.length, 1);
   await start();
-  await post('/plivo/hangup' + query, { HangupCause: 'NORMAL_CLEARING' });
+  await post('/call-status' + query, { CallStatus: 'ringing' });
   assert.equal(row.Status, 'Calling');
   await hangup();
-  assert.ok(provider.at(-1).url.endsWith('/Request/req/'));
+  assert.deepEqual(provider.at(-1), { sid: 'CA-test', pending: true });
   assert.equal(row.Status, 'Canceled');
-  process.env.TELEPHONY_PROVIDER = 'twilio';
   const next = await (await start()).json();
   const twilio = await socket('/ws/twilio');
   twilio.send(JSON.stringify({ event: 'start', start: { streamSid: 's', callSid: 'CA-test',
@@ -250,7 +246,6 @@ test('local HTTP, provider callbacks, websocket startup and hangup', { timeout: 
   assert.equal(webhooks.length, 3);
   const beforeFailure = provider.length;
   row.Name = 'Different lead';
-  process.env.TELEPHONY_PROVIDER = 'plivo';
   failPreview = true;
   const failed = await start();
   assert.equal(failed.status, 400);
