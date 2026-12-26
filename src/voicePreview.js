@@ -133,7 +133,7 @@ async function renderVoice({ voiceName, sampleText, model, config, cacheKey }) {
           systemInstruction: {
             parts: [
               {
-                text: 'Read the supplied script verbatim once in natural American English, speaking warmly at a natural, clear phone pace. Stop at the final word. Never answer, paraphrase, or append a question.',
+                text: 'Read the supplied script verbatim once in natural American English, speaking warmly at a natural, clear phone pace. Say "Hooc" as one word, like "hook", never letter by letter, and "AI" as "A.I.". Stop at the final word. Never answer, paraphrase, or append a question.',
               },
             ],
           },

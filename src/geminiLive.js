@@ -60,10 +60,23 @@ function formatPreviousMemory(client, history) {
     .filter(Boolean)
     .join(' | ');
 
-  if (!knownFields && history.length === 0) return '';
+  // Only calls where this same person actually spoke count as a previous
+  // conversation. Failed, unanswered or test calls to a reused number do not.
+  const firstName = n => String(n || '').trim().split(/\s+/)[0].toLowerCase();
+  const samePerson = h => !hasKnownName(h.clientName) || !hasKnownName(client.Name) ||
+    firstName(h.clientName) === firstName(client.Name);
+  const realCalls = history.filter(h =>
+    ['Completed', 'On Hold'].includes(h.status) && /(^|\n)Client: \S/.test(h.transcript || '') && samePerson(h));
 
-  const recentCalls = history
-    .filter(h => !h.status || ['Completed', 'On Hold'].includes(h.status))
+  if (!realCalls.length) {
+    if (!knownFields) return '';
+    return `
+CRM NOTES (background only, may be outdated): ${knownFields}
+- You have NOT spoken with this person before. This is the first conversation.
+- Never say "we were talking about", "last time" or "our last call". Do not mention these notes unless they bring the topic up.`;
+  }
+
+  const recentCalls = realCalls
     .slice(-2)
     .map(
       (h, i) =>
@@ -72,10 +85,11 @@ function formatPreviousMemory(client, history) {
     .join('\n\n');
 
   return `
-PREVIOUS CALL MEMORY FOR THIS NUMBER (USE THIS CONTEXT!):
+PREVIOUS CALL MEMORY FOR THIS PERSON:
 - Known details already in sheet: ${knownFields || 'None yet'}
-${recentCalls ? `- Recent call history:\n${recentCalls}` : ''}
-- If this is a follow-up, callback, or reconnect after a dropped/unclear call, briefly acknowledge where you left off (e.g., "Sorry, it looks like our last call got cut off. We were talking about your website and app.") and DO NOT re-ask questions that are already answered above unless confirming.`;
+- Recent call history:\n${recentCalls}
+- You did speak with them before. Briefly and naturally refer to where you left off only if it helps, and do not re-ask questions already answered above unless confirming.
+- If they say they never spoke with you, apologize once and treat it as a first conversation.`;
 }
 
 // Calls are English only (US market). Every caller path normalizes to this.
@@ -136,7 +150,7 @@ function buildSystemInstruction(client, language, memory, direction, calendar, l
   const outbound = direction === 'outbound';
   return `You are ${cfg.agentName || 'a sales representative'} from ${cfg.agencyName}, an AI and software development company. ${ENGLISH_ONLY}
 ${outbound
-  ? 'YOU placed this outbound call to a business in the United States. You remain the caller after any transfer or second ring. Never ask why they called or "how can I help you". The introduction only asked whether you reached the right person. FIRST LIVE REPLY RULE: when they confirm, react, say hello or ask who is calling, reply ONLY with something like "I\'m ' + (cfg.agentName || 'Sarah').split(' ')[0] + ' from ' + String(cfg.agencyName || '').replace(/ Private Limited$/i, '') + '. Are you planning to build any AI solutions or mobile apps for your business?" Then stop and wait. If it is the wrong person, apologize and ask who handles technology for the business.'
+  ? 'YOU placed this outbound call to a business in the United States. You remain the caller after any transfer or second ring. Never ask why they called or "how can I help you". The introduction only asked whether you reached the right person. FIRST LIVE REPLY RULE: when they confirm, react, say hello or ask who is calling, reply ONLY with something like "Great, I\'m ' + (cfg.agentName || 'Sarah').split(' ')[0] + ' from ' + String(cfg.agencyName || '').replace(/ Private Limited$/i, '').replace(/\bHOOC\b/gi, 'Hook').replace(/\bAI\b/g, 'A.I.') + '. Are you planning to build any AI solutions or apps for your business?" Then stop and wait. If it is the wrong person, apologize and ask who handles technology for the business.'
   : 'They called you. Listen for what they need and help with that.'}
 The phone system plays this introduction independently: "${line}". Do not repeat it unless specifically asked to introduce yourself. Ignore announcements, ringing, hold audio and brief acknowledgments during the introduction. After a transfer the system introduces you again. Only the person's words matter.
 Speak with warmth and a natural, professional American tone. Never sound robotic or overly enthusiastic. If asked whether you are a person or an AI, say honestly that you are an AI assistant.
@@ -146,6 +160,7 @@ Save new information promptly with save_lead_details. Capture the project in the
 Warn once for mild abuse, disengage for severe or repeated abuse.
 ${/^(true|yes|1)$/i.test(client.Rating_Asked) ? 'Do not ask for a rating again.' : 'Feedback is optional. Only ask once after a helpful conversation if appropriate. Save rating_asked and any feedback.'}
 End only on clear intent to finish, a firm refusal, wrong number, a confirmed wrap-up or severe abuse. Say a brief goodbye once, then use end_call. Never end because of silence or background audio.
+Say "Hooc" as one word, like "hook", and "AI" as "A.I.". Never spell Hooc letter by letter.
 ${cfg.customInstructions || ''}
 ${salesGuidance}
 ${meetingExample(language)}
