@@ -455,9 +455,14 @@ Your communication language is American English only.
 Your job is to understand, help, qualify and convert.
 `;
 
+// Bump when the shipped persona changes. Saved configs from an older version
+// are replaced by the new defaults (voice and extra Meet emails are kept).
+export const AGENT_CONFIG_VERSION = 2;
+
 export function getDefaultAgentConfig() {
   const presets = getStarterPresetsForLanguage('en');
   return {
+    configVersion: AGENT_CONFIG_VERSION,
     agentName: 'Sarah Talk',
     agencyName: 'HOOC AI Technologies Private Limited',
     defaultLanguageMode: 'en',
@@ -470,6 +475,24 @@ export function getDefaultAgentConfig() {
 }
 
 let cachedConfig = null;
+
+// Older saved configs (Ananya, Hindi/auto, empty instructions) would override the
+// English-only Sarah persona. Replace them, keeping the operator's voice and emails.
+function upgrade(saved) {
+  const defaults = getDefaultAgentConfig();
+  if (!saved || typeof saved !== 'object') return { config: defaults, upgraded: false };
+  if (saved.configVersion === AGENT_CONFIG_VERSION) {
+    return { config: { ...defaults, ...saved, defaultLanguageMode: 'en' }, upgraded: false };
+  }
+  return {
+    config: {
+      ...defaults,
+      ...(isValidGeminiVoice(saved.voiceName) ? { voiceName: saved.voiceName } : {}),
+      ...(Array.isArray(saved.extraMeetEmails) && saved.extraMeetEmails.length ? { extraMeetEmails: saved.extraMeetEmails } : {}),
+    },
+    upgraded: true,
+  };
+}
 
 function persistLocal(cfg) {
   if (!fs.existsSync(DATA_DIR)) {
@@ -486,7 +509,13 @@ function loadLocal() {
       return cachedConfig;
     }
     const parsed = JSON.parse(fs.readFileSync(AGENT_CONFIG_PATH, 'utf8'));
-    cachedConfig = { ...defaults, ...parsed };
+    const { config, upgraded } = upgrade(parsed);
+    cachedConfig = config;
+    if (upgraded) {
+      fs.writeFileSync(AGENT_CONFIG_PATH + '.v1.bak', JSON.stringify(parsed, null, 2), 'utf8');
+      persistLocal(config);
+      console.log('[AgentConfig] Upgraded local config to version ' + AGENT_CONFIG_VERSION + ' (backup: agent_config.json.v1.bak)');
+    }
     return cachedConfig;
   } catch {
     cachedConfig = defaults;
@@ -496,11 +525,16 @@ function loadLocal() {
 
 export async function initAgentConfigFromMongo() {
   if (!isMongoConnected()) return;
-  const defaults = getDefaultAgentConfig();
   const remote = await loadSettingFromMongo('agent_config');
   if (remote && typeof remote === 'object') {
-    cachedConfig = { ...defaults, ...remote };
+    const { config, upgraded } = upgrade(remote);
+    cachedConfig = config;
     persistLocal(cachedConfig);
+    if (upgraded) {
+      saveSettingToMongo('agent_config_backup_v1', remote);
+      saveSettingToMongo('agent_config', cachedConfig);
+      console.log('[AgentConfig] Upgraded MongoDB config to version ' + AGENT_CONFIG_VERSION + ' (old copy saved as agent_config_backup_v1)');
+    }
   } else {
     const local = loadLocal();
     saveSettingToMongo('agent_config', local);
@@ -511,7 +545,7 @@ export async function initAgentConfigFromMongo() {
 }
 
 export function getAgentConfig() {
-  return { ...(cachedConfig || loadLocal()) };
+  return { ...(cachedConfig || loadLocal()), defaultLanguageMode: 'en' };
 }
 
 export function updateAgentConfig(patch = {}) {

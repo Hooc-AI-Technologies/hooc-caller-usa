@@ -133,7 +133,7 @@ async function renderVoice({ voiceName, sampleText, model, config, cacheKey }) {
           systemInstruction: {
             parts: [
               {
-                text: 'Read the supplied script verbatim once, in its original language, speaking warmly at a natural, clear phone pace. Romanized Hindi should be spoken as conversational Hindi. Stop at the final word. Never answer, paraphrase, or append a question.',
+                text: 'Read the supplied script verbatim once in natural American English, speaking warmly at a natural, clear phone pace. Stop at the final word. Never answer, paraphrase, or append a question.',
               },
             ],
           },

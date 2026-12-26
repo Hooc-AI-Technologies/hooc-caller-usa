@@ -111,7 +111,8 @@ test('standard sessions and reconnects keep the no-quote rule', async t => {
   assert.equal(sessions.length, 2);
   for (const { config } of sessions) {
     assert.ok(config.systemInstruction.parts[0].text.includes(salesGuidance));
-    assert.ok(config.systemInstruction.parts[0].text.includes(speakerGrammar(config.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)));
+    assert.match(config.systemInstruction.parts[0].text, /Speak only natural American English/);
+    assert.doesNotMatch(config.systemInstruction.parts[0].text, /[\u0900-\u097F]|Hinglish grammar|banwane|hazaar|₹/);
     checkMeetHandoff(config.systemInstruction.parts[0].text);
     assert.match(config.systemInstruction.parts[0].text, /Calendar is offline. Still offer Google Meet/);
     assert.doesNotMatch(JSON.stringify(config.tools), /schedule_google_meet/);
@@ -139,9 +140,11 @@ for (const active of [false, true]) {
     assert.deepEqual(tools.map(tool => tool.name), ['save_lead_details']);
     assert.ok(tools.every(t => t.type === 'function' && t.parameters.type === 'object'));
     assert.equal(input, undefined);
-    assert.ok(prompt.includes(speakerGrammar(requests[0].generation_config.speech_config[0].voice)));
+    assert.match(prompt, /Speak only natural American English/);
+    assert.equal(requests[0].generation_config.speech_config[0].language, 'en-US');
     checkMeetHandoff(prompt);
-    assert.match(prompt, /अभी Google Meet/);
+    assert.doesNotMatch(prompt, /[\u0900-\u097F]|banwane|hazaar|₹|kya yeh sahi/);
+    assert.match(prompt, /Google Meet/);
     assert.equal(new Set(times).size, 2);
     assert.ok(times.every(slot => slot.includes('IST') && prompt.includes(slot)));
     assert.doesNotMatch(prompt, /suggest_meeting_time|Use tool results only/);

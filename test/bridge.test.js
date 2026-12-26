@@ -176,7 +176,7 @@ test('local HTTP, provider callbacks, websocket startup and hangup', { timeout: 
   const payload = JSON.parse(duplexRequests[0].options.body);
   assert.equal(payload.model, 'gemini-live-duplex-1');
   assert.equal(payload.store, false);
-  assert.equal(payload.generation_config.speech_config[0].language, 'hi-IN');
+  assert.equal(payload.generation_config.speech_config[0].language, 'en-US'); // lang=hi is ignored: English only
   assert.match(payload.system_instruction, /Model backchannel frequency: HIGH/);
   assert.match(payload.system_instruction, /Model interruption frequency: HIGH/);
   assert.doesNotMatch(payload.system_instruction, /5550000000/);
@@ -225,7 +225,7 @@ test('local HTTP, provider callbacks, websocket startup and hangup', { timeout: 
   assert.equal(sessions[2].model, 'gemini-3.1-flash-live-preview');
   for (const connection of [previews.at(-1), sessions[3]]) {
     assert.equal(connection.model, 'gemini-4-live');
-    assert.equal(connection.config.speechConfig.languageCode, 'hi-IN');
+    assert.equal(connection.config.speechConfig.languageCode, 'en-US');
     assert.equal(connection.config.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, four.data.voice);
     assert.equal(connection.config.thinkingConfig, undefined);
   }

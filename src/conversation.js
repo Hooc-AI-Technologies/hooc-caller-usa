@@ -69,7 +69,7 @@ export function createConversation({ outbound, opener, speak, send, mark, clear,
       suppress = false;
       speak(nudges === 1 && outbound && !human && !asksQuestion
         ? 'Briefly explain why you called and ask one relevant question. Do not repeat your name or greeting.'
-        : 'Ask only whether they can hear you, in one short question in their language. Stop and wait. No sales questions.');
+        : 'Ask only whether they can hear you, in one short question in English. Stop and wait. No sales questions.');
       silence();
     });
   }

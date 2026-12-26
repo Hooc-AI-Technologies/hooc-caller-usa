@@ -17,7 +17,7 @@ const SCHEDULER_PATH = path.join(DATA_DIR, 'scheduler.json');
 const DEFAULT_CONFIG = {
   enabled: false,
   maxConcurrent: 1,
-  languageMode: 'auto',
+  languageMode: 'en',
   startTime: '09:30',
   endTime: '19:30',
   timezone: 'Asia/Kolkata',
@@ -198,8 +198,8 @@ class CallScheduler extends EventEmitter {
         next.maxConcurrent = Math.max(1, Math.min(10, Math.round(n)));
       }
     }
-    if (partial.languageMode && ['auto', 'hi', 'en'].includes(partial.languageMode)) {
-      next.languageMode = partial.languageMode;
+    if (partial.languageMode) {
+      next.languageMode = 'en';
     }
     if (typeof partial.startTime === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(partial.startTime)) {
       next.startTime = partial.startTime;

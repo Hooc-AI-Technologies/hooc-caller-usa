@@ -160,7 +160,8 @@ function findAttempt(id, token, provider) {
   return a && a.token === token && a.provider === provider ? a : null;
 }
 
-function begin(client, provider, language, direction = 'outbound', micModel) {
+function begin(client, provider, _language, direction = 'outbound', micModel) {
+  const language = 'en'; // English only (US market), whatever the caller or dashboard requested
   if (isBusy(client)) throw new Error('This number already has an active call.');
   const test = provider === 'browser';
   const a = {

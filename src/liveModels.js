@@ -7,8 +7,8 @@ export const phoneModel = () => process.env.GEMINI_LIVE_MODEL || FLASH_LIVE;
 export function liveVoiceConfig(model, voiceName, language) {
   const speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName } } };
   if (model === GEMINI_4_LIVE) {
-    if (language === 'hi') speechConfig.languageCode = 'hi-IN';
-    if (language === 'en') speechConfig.languageCode = 'en-IN';
+    // Calls are English only for the US market.
+    speechConfig.languageCode = 'en-US';
     return { speechConfig };
   }
   return { speechConfig, thinkingConfig: { thinkingBudget: 0 } };
