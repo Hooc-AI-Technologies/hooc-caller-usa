@@ -173,7 +173,7 @@ class CallScheduler extends EventEmitter {
   getState() {
     const clients = excelStore.getClients();
     const pendingCount = clients.filter(
-      (c) => c.Status.toLowerCase() === 'pending'
+      (c) => String(c.Status || '').toLowerCase() === 'pending'
     ).length;
 
     return {
@@ -259,9 +259,9 @@ class CallScheduler extends EventEmitter {
     if (this.activeCalls.has(id)) {
       this.activeCalls.delete(id);
       this.emitState();
-      if (!failed && !this.ticking) {
-        setTimeout(() => this.tick(), 1200);
-      }
+      // Move straight on to the next lead, whether this call succeeded or failed.
+      // The failed lead is no longer Pending, so it is not redialed.
+      setTimeout(() => this.tick(), 2000);
     }
   }
 
@@ -282,7 +282,10 @@ class CallScheduler extends EventEmitter {
   }
 
   async tick() {
-    if (this.ticking || !this.dialer) return;
+    if (!this.dialer) return;
+    // A call that ends during a tick asks for another pass instead of waiting
+    // for the 10 s interval.
+    if (this.ticking) { this.again = true; return; }
 
     const withinWindow = isWithinScheduleWindow(this.config);
     const shouldAutoRun = this.config.enabled && withinWindow;
@@ -340,6 +343,10 @@ class CallScheduler extends EventEmitter {
       }
     } finally {
       this.ticking = false;
+      if (this.again) {
+        this.again = false;
+        setTimeout(() => this.tick(), 500);
+      }
     }
   }
 }
