@@ -36,6 +36,8 @@ stub('twilioClient', {
     provider.push({ sid, pending });
   },
   buildStreamTwiml: () => '<Response/>',
+  placeManualAgentCall: async () => ({ sid: 'CA-manual' }),
+  buildManualBridgeTwiml: () => '<Response/>',
 });
 let failDelete = false, failPreview = false, holdPreview = false;
 const preparing = Promise.withResolvers();

@@ -58,6 +58,8 @@ import {
   placeTwilioCall,
   hangupTwilioCall,
   buildStreamTwiml,
+  placeManualAgentCall,
+  buildManualBridgeTwiml,
 } from './twilioClient.js';
 import {
   clearSessionCookie,
@@ -150,9 +152,14 @@ function broadcastLiveAudio(clientId, trackByte, pcm16kBuffer) {
 const activeCallSessions = new Map();
 const phoneKey = phone => String(phone || '').replace(/\D/g, '').slice(-10);
 
+// Manual (human, no AI) calls: clientId -> { token, client, agentPhone, sid, startedAt, answeredAt, dial, timer }
+const manualCalls = new Map();
+const MANUAL_STATUS = 'Manual Call';
+
 function isBusy(client) {
-  return activeCallSessions.has(Number(client.id)) || [...activeCallSessions.values()]
-    .some(a => phoneKey(a.client.Phone) === phoneKey(client.Phone));
+  return activeCallSessions.has(Number(client.id)) || manualCalls.has(Number(client.id)) ||
+    [...activeCallSessions.values(), ...manualCalls.values()]
+      .some(a => phoneKey(a.client.Phone) === phoneKey(client.Phone));
 }
 
 function findAttempt(id, token, provider) {
@@ -595,6 +602,7 @@ app.get('/api/config', (_req, res) => {
     model: phoneModel(),
     voice: agentCfg.voiceName,
     queueActive: callScheduler.manualQueueActive,
+    agentPhone: process.env.AGENT_PHONE || '',
   });
 });
 
@@ -781,6 +789,143 @@ app.all('/twiml/incoming', (req, res) => {
     wsUrl: wsBase() + '/ws/twilio', clientId: client.id, languageMode: a.language,
     attempt: a.token, statusCallbackUrl: publicBase() + '/stream-status?clientId=' + client.id + '&attempt=' + a.token,
   }));
+});
+
+// ---------------- MANUAL CALLS (agent talks, no AI) ----------------
+// Twilio rings the agent's phone, then bridges to the lead. Not recorded:
+// several US states (including Illinois) require every party's consent.
+const DIAL_RESULT = { completed: 'Completed', answered: 'Completed', 'no-answer': 'No Answer', busy: 'User Busy', failed: 'Failed', canceled: 'Canceled' };
+function manualFor(req) {
+  const m = manualCalls.get(Number(req.query.clientId));
+  return m && m.token === req.query.token ? m : null;
+}
+function finishManual(m, agentStatus) {
+  if (!m || m.done) return;
+  m.done = true;
+  clearTimeout(m.timer);
+  manualCalls.delete(m.client.id);
+  const now = new Date();
+  const lastCalled = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  const secs = Number(m.dial?.duration || 0);
+  const dur = secs ? ` (${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, '0')}s)` : '';
+  let status, summary;
+  if (!m.dial) {
+    // The agent never picked up, so the lead was not called. Put it back as it was.
+    status = m.previousStatus || 'Pending';
+    summary = m.client.Call_Summary || '';
+    m.log('Your phone was not answered (' + (agentStatus || 'no answer') + '). The lead was not called.');
+  } else {
+    status = DIAL_RESULT[m.dial.status] || 'Failed';
+    summary = 'Manual call by agent: ' + (status === 'Completed' ? 'connected' + dur : status.toLowerCase());
+    m.log('Call ended: ' + status + dur);
+  }
+  const patch = m.dial ? { Status: status, Last_Called: lastCalled, Call_Summary: summary } : { Status: status };
+  excelStore.updateClient(m.client.id, patch);
+  if (m.dial) {
+    try {
+      appendCallMemory(m.client.Phone, {
+        attemptId: m.token, clientName: m.client.Name, clientId: m.client.id, timestamp: lastCalled,
+        status, reason: 'Manual call', provider: 'manual', direction: 'outbound',
+        metrics: { startedAt: m.startedAt, durationMs: secs * 1000 }, summary,
+        transcript: m.lines.join('\n'),
+      });
+    } catch (err) { console.error('[History] Could not save manual call:', err.message); }
+  }
+  broadcastDashboard({ type: 'callEnded', clientId: m.client.id, attemptId: m.token, status, reason: 'Manual call', manual: true });
+}
+
+app.post('/api/calls/manual/:id', async (req, res) => {
+  try {
+    if (!isTwilioConfigured()) return res.status(400).json({ error: 'Twilio is not configured.' });
+    const client = excelStore.getClientById(req.params.id);
+    if (!client) return res.status(404).json({ error: 'Lead not found.' });
+    if (isBusy(client)) return res.status(409).json({ error: 'This lead is already on a call.' });
+    const raw = String(req.body?.agentPhone || process.env.AGENT_PHONE || '').trim();
+    if (!raw.startsWith('+')) return res.status(400).json({ error: 'Enter your phone with country code, e.g. +919876543210 or +13125550100.' });
+    const agentPhone = normalizeImportedPhone(raw);
+    if (!/^\+\d{8,15}$/.test(agentPhone)) return res.status(400).json({ error: 'Your phone number is not valid.' });
+    const leadPhone = normalizeImportedPhone(client.Phone);
+    if (!/^\+\d{8,15}$/.test(leadPhone)) return res.status(400).json({ error: 'The lead phone number is not valid: ' + client.Phone });
+    if (phoneKey(agentPhone) === phoneKey(leadPhone)) return res.status(400).json({ error: 'Your phone and the lead phone are the same.' });
+
+    const token = randomUUID();
+    const m = { token, client, agentPhone, leadPhone, startedAt: Date.now(), previousStatus: client.Status, lines: [] };
+    m.log = text => {
+      m.lines.push('[System] ' + text);
+      broadcastDashboard({ type: 'transcript', clientId: client.id, speaker: 'system', text });
+    };
+    manualCalls.set(client.id, m);
+    // Safety net if Twilio never reports the end of the call.
+    m.timer = setTimeout(() => finishManual(m, 'timeout'), 3 * 60 * 60 * 1000);
+    excelStore.updateClient(client.id, { Status: MANUAL_STATUS });
+    m.log('Manual call: ringing your phone ' + agentPhone + '. Answer it to be connected to ' + (client.Company || client.Name || leadPhone) + '.');
+    const q = '?clientId=' + client.id + '&token=' + token;
+    try {
+      const call = await placeManualAgentCall({
+        agentPhone,
+        twimlUrl: publicBase() + '/twiml/manual' + q,
+        statusCallbackUrl: publicBase() + '/manual-status' + q,
+      });
+      m.sid = call.sid;
+    } catch (err) {
+      m.log('Could not ring your phone: ' + err.message);
+      finishManual(m, 'failed');
+      return res.status(502).json({ error: 'Could not ring your phone: ' + err.message });
+    }
+    res.json({ ok: true, agentPhone, callSid: m.sid });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/calls/manual/:id/hangup', async (req, res) => {
+  const m = manualCalls.get(Number(req.params.id));
+  if (!m) return res.status(404).json({ error: 'No manual call for this lead.' });
+  try {
+    if (m.sid) await hangupTwilioCall(m.sid, !m.answeredAt);
+    else finishManual(m, 'canceled');
+    res.json({ ok: true });
+  } catch (err) { res.status(502).json({ error: err.message }); }
+});
+
+// Agent answered: announce the lead, then dial and bridge.
+app.all('/twiml/manual', (req, res) => {
+  const m = manualFor(req);
+  if (!m || m.done) return rejectCall(res);
+  m.answeredAt = Date.now();
+  m.log('You answered. Dialing ' + m.leadPhone + '…');
+  const q = '?clientId=' + m.client.id + '&token=' + m.token;
+  res.type('text/xml').send(buildManualBridgeTwiml({
+    leadPhone: m.leadPhone,
+    leadLabel: String(m.client.Company || m.client.Name || 'the lead').replace(/[<>&]/g, ''),
+    actionUrl: publicBase() + '/manual-dial-done' + q,
+  }));
+});
+
+// The lead leg finished (answered and hung up, busy, no answer, ...).
+app.all('/manual-dial-done', (req, res) => {
+  const m = manualFor(req);
+  if (m && !m.done) {
+    m.dial = { status: req.body?.DialCallStatus || 'failed', duration: req.body?.DialCallDuration || 0 };
+    m.log('Lead call result: ' + m.dial.status + '.');
+  }
+  res.type('text/xml').send('<Response><Hangup/></Response>');
+});
+
+// Agent leg status. "completed" (or a failure) closes the manual call.
+app.all('/manual-status', (req, res) => {
+  const m = manualFor(req);
+  const st = req.body?.CallStatus;
+  if (m && !m.done) {
+    if (st === 'in-progress' && !m.answeredAt) m.answeredAt = Date.now();
+    if (['completed', 'no-answer', 'busy', 'failed', 'canceled'].includes(st)) {
+      // If the agent answered, the Dial result may arrive just after this
+      // callback. Give it a moment so the lead outcome is not lost.
+      if (m.answeredAt && !m.dial) setTimeout(() => finishManual(m, st), 4000);
+      else finishManual(m, st);
+    }
+  }
+  res.sendStatus(200);
 });
 
 // ---------------- WEBSOCKET ROUTING ----------------
@@ -1064,6 +1209,10 @@ async function startServer() {
 
   // Clean up any stale Calling / In Progress rows left over from a previous run
   for (const row of excelStore.getClients()) {
+    if (row.Status === MANUAL_STATUS) {
+      excelStore.updateClient(row.id, { Status: 'Pending' });
+      continue;
+    }
     if (row.Status === 'Calling' || row.Status === 'In Progress') {
       const timestamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
       const summary = 'Call interrupted by server restart';

@@ -99,6 +99,8 @@
         <div class="stat"><b id="qFail">0</b><span>Failed / no answer</span></div>
       </div>
       <div class="row">
+        <label class="muted" title="Used by the 'Call myself' button. Twilio rings this phone first, then connects you to the lead.">Your phone
+          <input id="agentPhone" placeholder="+919876543210" style="width:150px"></label>
         <button id="qStart" class="green big">Start auto-calling</button>
         <button id="qStop" class="red big hidden">Stop after this call</button>
       </div>
@@ -195,7 +197,8 @@
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const ACTIVE = ['Calling', 'In Progress'];
+const ACTIVE = ['Calling', 'In Progress', 'Manual Call'];
+const MANUAL = 'Manual Call';
 
 let pollTimer, dash, dashRetry = 0, dashTimer;
 let clients = [];
@@ -231,6 +234,7 @@ function pill(label, ok) { return el('span', 'pill ' + (ok ? 'ok' : 'bad'), labe
 
 async function loadStatus() {
   const c = await api('/api/config');
+  if (!$('agentPhone').value) $('agentPhone').value = localStorage.getItem('agentPhone') || c.agentPhone || '';
   $('status').replaceChildren(
     pill('Gemini: ' + (c.geminiConfigured ? 'ready' : 'missing key'), c.geminiConfigured),
     pill('Telephony: ' + c.telephonyProvider, c.twilioConfigured),
@@ -316,7 +320,14 @@ function renderLeads() {
       tr.appendChild(el('td', 'muted', c.Last_Called || ''));
       const sum = el('td', 'summary', c.Call_Summary || ''); sum.title = c.Call_Summary || ''; tr.appendChild(sum);
       const act = el('td'); act.style.whiteSpace = 'nowrap';
-      if (ACTIVE.includes(c.Status)) {
+      if (c.Status === MANUAL) {
+        const view = el('button', 'green', 'View');
+        view.onclick = () => selectCall(String(c.id));
+        const hang = el('button', 'red', 'Hang up');
+        hang.style.marginLeft = '4px';
+        hang.onclick = () => act2('/api/calls/manual/' + c.id + '/hangup', {}, 'Hang up sent');
+        act.append(view, hang);
+      } else if (ACTIVE.includes(c.Status)) {
         const view = el('button', 'green', 'View');
         view.onclick = () => selectCall(String(c.id));
         const hang = el('button', 'red', 'Hang up');
@@ -324,13 +335,18 @@ function renderLeads() {
         hang.onclick = () => act2('/api/calls/hangup/' + c.id, {}, 'Hang up sent');
         act.append(view, hang);
       } else {
-        const call = el('button', list === called ? 'grey' : '', list === called ? 'Call again' : 'Call');
+        const call = el('button', list === called ? 'grey' : '', list === called ? 'AI call again' : 'AI call');
+        call.title = 'Sarah (AI) calls this lead';
         call.onclick = () => {
           transcripts.set(String(c.id), []);
           selectCall(String(c.id));
           act2('/api/calls/start/' + c.id, {}, 'Dialing ' + (c.Company || c.Name || c.Phone) + '…');
         };
-        act.appendChild(call);
+        const me = el('button', 'grey', 'Call myself');
+        me.title = 'Talk to this lead yourself, no AI. Your phone rings first.';
+        me.style.marginLeft = '4px';
+        me.onclick = () => manualCall(c);
+        act.append(call, me);
       }
       tr.appendChild(act);
       tbody.appendChild(tr);
@@ -366,6 +382,23 @@ async function act(path, body, okText) {
   catch (e) { say(e.message, true); }
 }
 const act2 = act;
+
+// ---------------- Manual (no AI) calls ----------------
+const agentPhone = () => $('agentPhone').value.trim();
+async function manualCall(c) {
+  const phone = agentPhone();
+  if (!/^\+\d{8,15}$/.test(phone.replace(/[\s\-()]/g, ''))) {
+    $('agentPhone').focus();
+    return say('Enter your phone with country code first (top of the page), e.g. +919876543210.', true);
+  }
+  localStorage.setItem('agentPhone', phone);
+  transcripts.set(String(c.id), []);
+  selectCall(String(c.id));
+  try {
+    await api('/api/calls/manual/' + c.id, json({ agentPhone: phone }));
+    say('Ringing your phone ' + phone + '. Answer it to be connected to ' + (c.Company || c.Name || c.Phone) + '.');
+  } catch (e) { say(e.message, true); }
+}
 
 
 // ---------------- Dashboard socket (live transcript + updates) ----------------
@@ -445,7 +478,9 @@ function renderLiveSelect() {
   sel.value = selected;
   const live = isActive(selected);
   $('liveDot').className = 'dot' + (live ? ' on' : '');
-  $('listenBtn').disabled = !live;
+  const manual = clients.some(c => String(c.id) === selected && c.Status === MANUAL);
+  $('listenBtn').disabled = !live || manual;
+  $('listenBtn').title = manual ? 'Manual calls are not streamed or recorded' : '';
   $('liveHangup').disabled = !live;
   if (!live && listening) stopListening();
 }
@@ -651,7 +686,12 @@ $('qStop').onclick = async () => {
 };
 $('liveSelect').onchange = e => selectCall(e.target.value);
 $('listenBtn').onclick = () => (listening ? stopListening() : startListening());
-$('liveHangup').onclick = () => selected && act('/api/calls/hangup/' + selected, {}, 'Hang up sent');
+$('liveHangup').onclick = () => {
+  if (!selected) return;
+  const manual = clients.some(c => String(c.id) === selected && c.Status === MANUAL);
+  act(manual ? '/api/calls/manual/' + selected + '/hangup' : '/api/calls/hangup/' + selected, {}, 'Hang up sent');
+};
+$('agentPhone').onchange = () => localStorage.setItem('agentPhone', agentPhone());
 $('vol').oninput = e => { if (gain) gain.gain.value = Number(e.target.value); };
 $('recRefresh').onclick = loadHistory;
 $('recSearch').oninput = () => { shown = 25; renderHistory(); };

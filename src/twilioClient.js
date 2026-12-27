@@ -56,3 +56,32 @@ export async function hangupTwilioCall(sid, pending) {
     await call.update({ status: 'completed' });
   }
 }
+
+// Manual (human) call: Twilio rings the agent's phone first. When the agent
+// answers, the TwiML from buildManualBridgeTwiml dials the lead and joins them.
+export async function placeManualAgentCall({ agentPhone, twimlUrl, statusCallbackUrl }) {
+  if (!isTwilioConfigured()) throw new Error('Twilio is not configured.');
+  const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN, { timeout: 15000 });
+  return client.calls.create({
+    to: agentPhone,
+    from: process.env.TWILIO_PHONE_NUMBER,
+    url: twimlUrl,
+    statusCallback: statusCallbackUrl,
+    statusCallbackEvent: ['answered', 'completed'],
+    timeout: 30,
+  });
+}
+
+export function buildManualBridgeTwiml({ leadPhone, leadLabel, actionUrl }) {
+  const response = new twilio.twiml.VoiceResponse();
+  response.say({ voice: 'Polly.Joanna' }, `Connecting you to ${leadLabel}.`);
+  const dial = response.dial({
+    callerId: process.env.TWILIO_PHONE_NUMBER,
+    answerOnBridge: true,
+    timeout: 30,
+    action: actionUrl,
+    method: 'POST',
+  });
+  dial.number(leadPhone);
+  return response.toString();
+}
