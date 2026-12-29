@@ -62,6 +62,12 @@ import {
   buildManualBridgeTwiml,
 } from './twilioClient.js';
 import {
+  isPlivoConfigured,
+  placePlivoCall,
+  hangupPlivoCall,
+  buildPlivoStreamXml,
+} from './plivoClient.js';
+import {
   clearSessionCookie,
   createSessionToken,
   getAuthenticatedUser,
@@ -127,6 +133,7 @@ const server = http.createServer(app);
 // WebSocket servers (routed manually on HTTP upgrade)
 const dashboardWss = new WebSocketServer({ noServer: true });
 const twilioWss = new WebSocketServer({ noServer: true });
+const plivoWss = new WebSocketServer({ noServer: true });
 const browserTestWss = new WebSocketServer({ noServer: true });
 const monitorWss = new WebSocketServer({ noServer: true });
 
@@ -252,8 +259,11 @@ function finish(a, status, reason) {
 async function requestHangup(a) {
   if (a.dialing) await a.dialing;
   if (a.done || a.test || a.preparing) return;
-  if (!a.callUuid) throw new Error('Waiting for provider call ID');
-  await hangupTwilioCall(a.callUuid, !a.answered);
+  if (!a.callUuid && !a.requestUuid) throw new Error('Waiting for provider call ID');
+  if (a.provider === 'twilio') await hangupTwilioCall(a.callUuid, !a.answered);
+  else if (!await hangupPlivoCall(a.callUuid || a.requestUuid, !a.callUuid)) {
+    throw new Error('Plivo hangup not confirmed');
+  }
 }
 
 async function terminate(a, status, reason, manual = false) {
@@ -276,7 +286,12 @@ async function terminate(a, status, reason, manual = false) {
 }
 
 function getActiveTelephonyProvider() {
-  return isTwilioConfigured() ? 'twilio' : null;
+  const pref = (process.env.TELEPHONY_PROVIDER || '').toLowerCase();
+  if (pref === 'plivo' && isPlivoConfigured()) return 'plivo';
+  if (pref === 'twilio' && isTwilioConfigured()) return 'twilio';
+  if (isPlivoConfigured()) return 'plivo';
+  if (isTwilioConfigured()) return 'twilio';
+  return null;
 }
 
 function broadcastDashboard(payload) {
@@ -302,7 +317,7 @@ async function dialClient(client, languageMode = getAgentConfig().defaultLanguag
   if (webhookUrl) setCallWebhook(client.id, webhookUrl);
   a.preparing = true;
   a.log('system', 'Preparing sales greeting before dialing…');
-  const place = placeTwilioCall;
+  const place = provider === 'plivo' ? placePlivoCall : placeTwilioCall;
   try {
     await a.opening.audio;
     if (a.done || a.ending) throw new Error('Call canceled before dialing');
@@ -311,11 +326,12 @@ async function dialClient(client, languageMode = getAgentConfig().defaultLanguag
     a.log('system', 'Dialing ' + (client.Name || client.Phone) + ' via ' + provider);
     a.dialing = place({ clientId: client.id, attempt: a.token, toNumber: normalizeImportedPhone(client.Phone), languageMode })
       .then(call => {
-        a.callUuid = call.sid;
-        if (!a.callUuid) throw new Error('Provider returned no call ID');
+        if (provider === 'plivo') a.requestUuid = call.request_uuid;
+        a.callUuid = provider === 'plivo' ? call.call_uuid : call.sid;
+        if (!a.callUuid && !a.requestUuid) throw new Error('Provider returned no call ID');
       });
     await a.dialing;
-    return { provider, callSid: a.callUuid, attemptId: a.token };
+    return { provider, callSid: a.callUuid || a.requestUuid, attemptId: a.token };
   } catch (err) {
     const failure = a.preparing && !a.done && !a.ending
       ? new Error('Greeting preparation failed before dialing: ' + err.message)
@@ -791,6 +807,46 @@ app.all('/twiml/incoming', (req, res) => {
   }));
 });
 
+function plivoResponse(res, a) {
+  const wsUrl = wsBase() + '/ws/plivo/' + a.client.id + '/' + a.token;
+  res.type('text/xml').send(buildPlivoStreamXml({ wsUrl }));
+}
+
+app.all('/plivo/answer', (req, res) => {
+  const a = webhook(req, 'plivo');
+  if (!a || a.ending) return rejectCall(res);
+  a.answered = true;
+  a.callUuid = req.body?.CallUUID || req.query.CallUUID || a.callUuid;
+  plivoResponse(res, a);
+});
+
+app.all('/plivo/incoming', (req, res) => {
+  const from = String(req.body?.From || req.query.From || '').replace(/\D/g, '');
+  const uuid = req.body?.CallUUID || req.query.CallUUID;
+  if (!from || !uuid) return rejectCall(res);
+  const phone = '+' + from;
+  const client = excelStore.findClientByPhone(phone) ||
+    excelStore.addClient({ Name: 'Inbound Caller', Phone: phone, Notes: 'Incoming call', Status: 'Calling' });
+  if (isBusy(client)) return rejectCall(res);
+  const a = begin(client, 'plivo', getAgentConfig().defaultLanguageMode, 'inbound');
+  a.answered = true;
+  a.callUuid = uuid;
+  a.log('system', 'Incoming call from ' + phone);
+  plivoResponse(res, a);
+});
+
+app.all('/plivo/hangup', (req, res) => {
+  const a = webhook(req, 'plivo');
+  const cause = String(req.body?.HangupCause || req.query.HangupCause || '').toUpperCase();
+  if (a) {
+    const mapped = { NO_ANSWER: 'No Answer', NO_USER_RESPONSE: 'No Answer', USER_BUSY: 'User Busy',
+      CALL_REJECTED: 'Rejected', ORIGINATOR_CANCEL: 'Canceled', NORMAL_CLEARING: undefined };
+    const outcome = Object.hasOwn(mapped, cause) ? mapped[cause] : 'Failed';
+    finish(a, a.ending?.status || outcome, a.ending?.reason || 'Plivo ' + cause);
+  }
+  res.sendStatus(200);
+});
+
 // ---------------- MANUAL CALLS (agent talks, no AI) ----------------
 // Twilio rings the agent's phone, then bridges to the lead. Not recorded:
 // several US states (including Illinois) require every party's consent.
@@ -946,6 +1002,10 @@ server.on('upgrade', (request, socket, head) => {
     twilioWss.handleUpgrade(request, socket, head, (ws) => {
       twilioWss.emit('connection', ws, request);
     });
+  } else if (url.pathname.startsWith('/ws/plivo')) {
+    plivoWss.handleUpgrade(request, socket, head, (ws) => {
+      plivoWss.emit('connection', ws, request, url);
+    });
   } else if (url.pathname === '/ws/browser-test') {
     if (!getAuthenticatedUser(request)) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
@@ -977,7 +1037,7 @@ dashboardWss.on('connection', (ws) => {
 // Attach error, media and teardown handlers before waiting for the model.
 function attachBridge(ws, provider, initial) {
   let a = initial, streamId, started = false;
-  const browser = provider === 'browser';
+  const plivo = provider === 'plivo', browser = provider === 'browser';
   const send = message => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message)); };
   const timer = setTimeout(() => { if (!started) ws.close(); }, 10000);
   function detached(reason) {
@@ -1022,6 +1082,8 @@ function attachBridge(ws, provider, initial) {
         broadcastLiveAudio(id, 2, pcm16);
         a.recorder?.addAiPcm16k(pcm16);
         if (browser) ws.send(pcm, { binary: true });
+        else if (plivo) send({ event: 'playAudio', streamId,
+          media: { contentType: 'audio/x-l16', sampleRate: 16000, payload: pcm16.toString('base64') } });
         else {
           const payload = toTwilio(pcm);
           if (payload) send({ event: 'media', streamSid: streamId, media: { payload } });
@@ -1029,6 +1091,7 @@ function attachBridge(ws, provider, initial) {
       },
       onMark(name) {
         if (browser) send({ type: 'mark', name });
+        else if (plivo) send({ event: 'checkpoint', streamId, name });
         else send({ event: 'mark', streamSid: streamId, mark: { name } });
       },
       onInterrupt() {
@@ -1037,6 +1100,7 @@ function attachBridge(ws, provider, initial) {
           if (listener.readyState === WebSocket.OPEN) listener.send('clear');
         }
         if (browser) send({ type: 'interrupt' });
+        else if (plivo) send({ event: 'clearAudio', streamId });
         else send({ event: 'clear', streamSid: streamId });
       },
       onEndCall(status, reason) {
@@ -1067,10 +1131,12 @@ function attachBridge(ws, provider, initial) {
       if (a?.done) return;
       const msg = binary ? null : JSON.parse(raw.toString());
       if (msg?.event === 'start' && !browser && !started) {
-        const params = msg.start.customParameters;
-        a = findAttempt(params?.clientId, params?.attempt, 'twilio');
-        if (!a || a.ws) return ws.close();
-        streamId = msg.start.streamSid;
+        if (!plivo) {
+          const params = msg.start.customParameters;
+          a = findAttempt(params?.clientId, params?.attempt, 'twilio');
+          if (!a || a.ws) return ws.close();
+        }
+        streamId = plivo ? msg.start?.streamId || msg.streamId : msg.start.streamSid;
         if (!streamId) return ws.close();
         a.callUuid = msg.start?.callId || msg.start?.callSid || a.callUuid;
         start();
@@ -1083,7 +1149,7 @@ function attachBridge(ws, provider, initial) {
         let pcm;
         if (browser && binary) pcm = Buffer.from(raw);
         else if (!browser && msg?.event === 'media' && msg.media?.payload) {
-          pcm = twilioMulawToGeminiPcm16(msg.media.payload);
+          pcm = plivo ? Buffer.from(msg.media.payload, 'base64') : twilioMulawToGeminiPcm16(msg.media.payload);
         }
         if (pcm?.length && pcm.length % 2 === 0) {
           broadcastLiveAudio(a.client.id, 1, pcm);
@@ -1097,6 +1163,12 @@ function attachBridge(ws, provider, initial) {
 }
 
 twilioWss.on('connection', ws => attachBridge(ws, 'twilio'));
+plivoWss.on('connection', (ws, req, url) => {
+  const [, , , id, token] = url.pathname.split('/');
+  const a = findAttempt(id, token, 'plivo');
+  if (!a || a.ws) return ws.close();
+  attachBridge(ws, 'plivo', a);
+});
 
 // WebRTC carries both audio tracks. Keep the authenticated control socket for
 // call ownership, setup, transcripts and hangup, outside the PCM turn engine.
@@ -1225,7 +1297,8 @@ async function startServer() {
   server.listen(PORT, () => {
     console.log(`\n🚀 Realtime AI Caller running at http://localhost:${PORT}`);
     console.log(`   - Gemini Live: ${hasGeminiApiKey() ? `Configured (${getGeminiApiKeys().length} key${getGeminiApiKeys().length > 1 ? 's' : ''})` : 'Missing GEMINI_API_KEY in .env'}`);
-    console.log(`   - Twilio:      ${isTwilioConfigured() ? 'Configured' : 'Not configured (Browser Mic Test mode ready)'}`);
+    console.log(`   - Plivo:       ${isPlivoConfigured() ? 'Configured' : 'Not configured'}`);
+    console.log(`   - Twilio:      ${isTwilioConfigured() ? 'Configured' : 'Not configured'}`);
     console.log(`   - MongoDB:     ${mongoOk ? 'Connected' : 'Local file mode'}`);
     console.log(`   - S3 Audio:    ${isS3Configured() ? 'Configured' : 'Local recordings mode'}\n`);
   });

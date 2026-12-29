@@ -3,194 +3,677 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Caller - Test Console</title>
+<title>Hoooc AI Caller</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #f5f6f8; color: #222; }
-  h1 { font-size: 20px; margin: 0 0 12px; }
-  .card { background: #fff; border-radius: 8px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px #0001; }
-  input, select, button { font: inherit; padding: 6px 10px; border: 1px solid #ccc; border-radius: 6px; }
-  button { background: #2563eb; color: #fff; border: 0; cursor: pointer; }
-  button.red { background: #dc2626; }
-  button.grey { background: #6b7280; }
-  button.green { background: #16a34a; }
-  button:disabled { opacity: .5; cursor: default; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --green: #16a34a;
+    --red: #dc2626;
+    --amber: #d97706;
+  }
+  * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  html, body { height: 100%; scroll-behavior: smooth; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, .brand, .screen-head {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
+    letter-spacing: -0.02em;
+  }
+  .stat b, #liveTimer, td:first-child, .rec-sub {
+    font-variant-numeric: tabular-nums;
+  }
+  a { color: #2563eb; text-decoration: none; transition: color .15s ease; }
+  a:hover { text-decoration: underline; color: #1d4ed8; }
+  .hidden { display: none !important; }
+
+  @keyframes viewIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes lineIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  input, select, button {
+    font: inherit;
+    color: var(--text);
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+    outline: none;
+    transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease, transform .12s ease, opacity .18s ease;
+  }
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
+  }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: 0;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  button:hover:not(:disabled) { background: var(--accent-hover); }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button.red { background: var(--red); }
+  button.red:hover:not(:disabled) { background: #b91c1c; }
+  button.grey { background: #e2e8f0; color: var(--text); }
+  button.grey:hover:not(:disabled) { background: #cbd5e1; }
+  button.green { background: var(--green); }
+  button.green:hover:not(:disabled) { background: #15803d; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.big { padding: 10px 16px; font-weight: 600; }
+
+  /* Login */
+  #login {
+    max-width: 340px;
+    margin: 10vh auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+  }
+  #login h1 { margin: 0 0 14px; font-size: 19px; }
+
+  /* App Shell */
+  #app { display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* Minimal Navbar: ONLY brand name + Logout */
+  .navbar {
+    height: 54px;
+    padding: 0 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+
+  .shell {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Clean Navigation Sidebar */
+  .sidebar {
+    width: 230px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .nav-btn {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .nav-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .nav-btn.on, .nav-btn.on:hover:not(:disabled) {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+  }
+
+  /* Main Screen Area */
+  .main {
+    flex: 1;
+    min-width: 0;
+    padding: 18px;
+    overflow-y: auto;
+  }
+  .screen-head {
+    margin: 0 0 14px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (min-width: 1120px) {
+    .grid { grid-template-columns: 1.35fr 1fr; }
+    .grid-even { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 820px) {
+    .shell { flex-direction: column; }
+    .sidebar {
+      width: 100%;
+      flex-direction: row;
+      flex-wrap: wrap;
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-btn { width: auto; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 12px rgba(15, 23, 42, .03);
+    transition: box-shadow .2s ease, border-color .2s ease;
+  }
+  .main > section:not(.hidden) {
+    animation: viewIn .22s cubic-bezier(.16, 1, .3, 1);
+  }
+  tbody tr { transition: background-color .15s ease; }
+  tbody tr:not(.sep):hover td { background: #f8fafc; }
+  .rec-card {
+    transition: box-shadow .2s ease, border-color .2s ease, transform .18s ease;
+  }
+  .rec-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .06);
+  }
+  .line { animation: lineIn .16s ease-out; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .pill { padding: 2px 8px; border-radius: 10px; background: #e5e7eb; font-size: 12px; }
-  .ok { background: #bbf7d0; } .bad { background: #fecaca; } .live { background: #fde68a; }
-  #msg { min-height: 20px; font-size: 14px; }
-  #login { max-width: 320px; margin: 80px auto; }
-  .hidden { display: none; }
-  .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
-  @media (min-width: 1100px) { .grid { grid-template-columns: 1fr 1fr; } }
-  #transcript { height: 340px; overflow-y: auto; background: #f9fafb; border: 1px solid #eee; border-radius: 6px; padding: 8px; font-size: 14px; }
-  .line { margin: 4px 0; padding: 6px 8px; border-radius: 6px; white-space: pre-wrap; }
-  .line.ai { background: #dbeafe; }
-  .line.client { background: #dcfce7; }
-  .line.system { color: #6b7280; font-size: 12px; padding: 2px 8px; }
-  .who { font-weight: 600; margin-right: 6px; }
-  .meter { width: 120px; height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; }
-  .meter > div { height: 100%; width: 0; transition: width .08s; }
-  #mClient > div { background: #16a34a; } #mAi > div { background: #2563eb; }
-  .rec { border-bottom: 1px solid #eee; padding: 10px 0; }
-  .rec audio { width: 100%; max-width: 420px; height: 36px; }
-  .rec pre { white-space: pre-wrap; background: #f9fafb; padding: 8px; border-radius: 6px; font-size: 13px; max-height: 300px; overflow: auto; }
-  .muted { color: #6b7280; font-size: 13px; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; margin-right: 6px; }
-  .dot.on { background: #dc2626; animation: blink 1s infinite; }
-  @keyframes blink { 50% { opacity: .3; } }
-  .queue { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-  .queue .stats { display: flex; gap: 18px; flex-wrap: wrap; }
-  .stat b { display: block; font-size: 20px; }
-  .stat span { color: #6b7280; font-size: 12px; }
-  .progress { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; margin-top: 10px; }
-  .progress > div { height: 100%; background: #16a34a; width: 0; transition: width .3s; }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .stack input, .stack select { width: 100%; }
+  .muted { color: var(--muted); font-size: 12px; }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .ok { background: #dcfce7; color: #166534; }
+  .bad { background: #fee2e2; color: #991b1b; }
+  .live { background: #fef3c7; color: #92400e; }
+
+  /* Stats & Progress */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 14px 0;
+  }
+  .stat {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  .progress { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; margin-top: 10px; }
+  .progress > div { height: 100%; background: var(--green); width: 0; transition: width .3s; }
+  .days { display: flex; gap: 6px; flex-wrap: wrap; }
+  .day-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+    background: var(--bg);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .day-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .day-btn.on, .day-btn.on:hover:not(:disabled) {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #93c5fd;
+  }
+  .active-call {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  /* Table */
   .tabs { display: flex; gap: 4px; }
-  .tabs button { background: #e5e7eb; color: #222; }
-  .tabs button.on { background: #2563eb; color: #fff; }
-  .tablewrap { max-height: 560px; overflow-y: auto; margin-top: 8px; }
-  thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+  .tabs button { background: var(--bg); color: var(--muted); border: 1px solid var(--border); font-size: 12px; padding: 5px 9px; }
+  .tabs button:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .tabs button.on, .tabs button.on:hover:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tablewrap { max-height: calc(100vh - 210px); overflow-y: auto; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
   tr.active td { background: #fef3c7; }
   tr.next td { background: #eff6ff; }
-  tr.called td { color: #6b7280; }
-  tr.sep td { background: #f3f4f6; font-size: 12px; font-weight: 600; color: #374151; padding: 4px 8px; }
-  .s-pending { background: #dbeafe; } .s-active { background: #fde68a; } .s-completed { background: #bbf7d0; }
-  .s-failed { background: #fecaca; } .s-other { background: #e5e7eb; }
-  .summary { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  button.big { padding: 8px 16px; font-weight: 600; }
+  tr.called td { color: var(--muted); }
+  tr.sep td { background: var(--surface-2); font-size: 11px; font-weight: 700; color: var(--muted); padding: 5px 8px; text-transform: uppercase; letter-spacing: .04em; }
+  .s-pending { background: #dbeafe; color: #1e40af; }
+  .s-active { background: #fef3c7; color: #92400e; }
+  .s-completed { background: #dcfce7; color: #166534; }
+  .s-failed { background: #fee2e2; color: #991b1b; }
+  .s-other { background: #e2e8f0; color: #334155; }
+  .summary { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast { min-height: 18px; font-size: 13px; margin-bottom: 10px; }
+
+  /* Live call */
+  #transcript {
+    height: calc(100vh - 295px);
+    min-height: 300px;
+    overflow-y: auto;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 13px;
+  }
+  .line { margin: 5px 0; padding: 7px 10px; border-radius: 8px; white-space: pre-wrap; }
+  .line.ai { background: #eff6ff; border: 1px solid #bfdbfe; }
+  .line.client { background: #f0fdf4; border: 1px solid #bbf7d0; }
+  .line.system { color: var(--muted); font-size: 12px; padding: 2px 6px; }
+  .who { font-weight: 600; margin-right: 6px; }
+  .meter { width: 90px; height: 7px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; }
+  .meter > div { height: 100%; width: 0; transition: width .08s; }
+  #mClient > div { background: var(--green); }
+  #mAi > div { background: var(--accent); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4b5563; margin-right: 6px; }
+  .dot.on { background: var(--red); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  /* Recordings */
+  .rec-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  @media (max-width: 520px) { .rec-grid { grid-template-columns: 1fr; } }
+  .rec-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+  }
+  .rec-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .rec-title { font-weight: 600; font-size: 14px; color: var(--text); }
+  .rec-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .rec-meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .rec-summary {
+    font-size: 13px;
+    color: #334155;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .rec-footer {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .rec-player {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
+  .rec-player audio {
+    flex: 1;
+    height: 32px;
+    color-scheme: light;
+  }
+  .rec-dl {
+    font-size: 12px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: #e2e8f0;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .rec-dl:hover { background: #cbd5e1; text-decoration: none; }
+  .rec-tbtn {
+    align-self: flex-start;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+  .rec-tbtn:hover:not(:disabled) { background: #dbeafe; color: #1d4ed8; }
+
+  .rec-tbox {
+    height: 170px;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .rec-tbox .line { margin: 0; padding: 5px 8px; }
+  .rec-tbox .line.system { padding: 2px 4px; font-size: 11px; }
 </style>
 </head>
 <body>
 
-<div id="login" class="card hidden">
-  <h1>Login</h1>
-  <div class="row" style="flex-direction:column;align-items:stretch">
+<div id="login" class="hidden">
+  <h1>Hoooc AI Caller</h1>
+  <div class="stack">
     <input id="user" placeholder="Username" autocomplete="username">
     <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
-    <button id="loginBtn">Login</button>
-    <div id="loginErr" style="color:#dc2626"></div>
+    <button id="loginBtn" class="big">Login</button>
+    <div id="loginErr" style="color:#dc2626;font-size:13px"></div>
   </div>
 </div>
 
 <div id="app" class="hidden">
-  <div class="row" style="justify-content:space-between">
-    <h1>AI Caller - Test Console</h1>
-    <div class="row">
-      <span id="wsState" class="pill bad">Live updates: offline</span>
-      <button class="grey" id="logoutBtn">Logout</button>
-    </div>
-  </div>
+  <!-- Minimal Navbar: ONLY brand name + Logout -->
+  <header class="navbar">
+    <div class="brand">Hoooc AI Caller</div>
+    <button class="grey" id="logoutBtn">Logout</button>
+  </header>
 
-  <div class="card">
-    <div id="status" class="row"></div>
-  </div>
+  <div class="shell">
+    <!-- Sidebar: Navigation items only, each opens its own screen in main -->
+    <aside class="sidebar">
+      <button class="nav-btn on" data-view="workspace">
+        <span>Leads &amp; Live Call</span>
+      </button>
+      <button class="nav-btn" data-view="autocall">
+        <span>Auto-Calling</span>
+        <span id="qBadge" class="pill">Off</span>
+      </button>
+      <button class="nav-btn" data-view="import">
+        <span>Add &amp; Import Leads</span>
+      </button>
+      <button class="nav-btn" data-view="recordings">
+        <span>Recordings &amp; Transcripts</span>
+      </button>
+      <button class="nav-btn" data-view="status">
+        <span>System Status</span>
+        <span id="wsDot" class="pill bad">●</span>
+      </button>
+    </aside>
 
-  <div class="card">
-    <div class="queue">
-      <div>
-        <b>Auto-calling</b> <span id="qState" class="pill">Stopped</span>
-        <div id="qNow" class="muted" style="margin-top:4px">Calls every "Not called" lead in order, one after another.</div>
-      </div>
-      <div class="stats">
-        <div class="stat"><b id="qPending">0</b><span>Not called</span></div>
-        <div class="stat"><b id="qDone">0</b><span>Called</span></div>
-        <div class="stat"><b id="qOk">0</b><span>Completed</span></div>
-        <div class="stat"><b id="qFail">0</b><span>Failed / no answer</span></div>
-      </div>
-      <div class="row">
-        <label class="muted" title="Used by the 'Call myself' button. Twilio rings this phone first, then connects you to the lead.">Your phone
-          <input id="agentPhone" placeholder="+919876543210" style="width:150px"></label>
-        <button id="qStart" class="green big">Start auto-calling</button>
-        <button id="qStop" class="red big hidden">Stop after this call</button>
-      </div>
-    </div>
-    <div class="progress"><div id="qBar"></div></div>
-  </div>
+    <!-- Main Area: Dedicated Screen per Sidebar Item -->
+    <main class="main">
+      <div id="msg" class="toast"></div>
 
-  <div class="grid">
-    <div>
-      <div class="card">
-        <b>Add lead</b>
-        <div class="row" style="margin-top:8px">
-          <input id="nName" placeholder="Name">
-          <input id="nPhone" placeholder="+919876543210">
-          <input id="nCompany" placeholder="Company">
-          <input id="nNotes" placeholder="Notes" style="min-width:200px">
-          <button id="addBtn">Add</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <b>Excel</b>
-        <div class="row" style="margin-top:8px">
-          <input type="file" id="file" accept=".xlsx,.xls">
-          <select id="mode">
-            <option value="append">Append new leads</option>
-            <option value="replace">Replace all leads</option>
-          </select>
-          <button id="uploadBtn">Upload</button>
-          <a href="/api/excel/template">Download template</a>
-          <a href="/api/excel/export">Export leads</a>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="row" style="justify-content:space-between">
-          <b>Leads <span id="leadCount" class="muted"></span></b>
-          <div class="row">
-            <div class="tabs" id="tabs">
-              <button data-f="all" class="on">All</button>
-              <button data-f="pending">Not called</button>
-              <button data-f="called">Called</button>
+      <!-- Screen 1: Leads & Live Call -->
+      <section id="view-workspace" class="grid">
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <b>Leads <span id="leadCount" class="muted"></span></b>
+            <div class="row">
+              <div class="tabs" id="tabs">
+                <button data-f="all" class="on">All</button>
+                <button data-f="pending">Not called</button>
+                <button data-f="called">Called</button>
+              </div>
+              <input id="leadSearch" placeholder="Search name, company, phone" style="min-width:170px">
+              <input id="agentPhone" placeholder="Your phone (+1...)" title="Used by 'Call myself'. Rings your phone first, then connects you to the lead." style="width:155px">
+              <button id="refreshBtn" class="grey">Refresh</button>
             </div>
-            <input id="leadSearch" placeholder="Search name, company, phone" style="min-width:180px">
-            <button id="refreshBtn" class="grey">Refresh</button>
+          </div>
+          <div class="tablewrap">
+            <table>
+              <thead><tr><th>#</th><th>Company / Name</th><th>Phone</th><th>Status</th><th>Last called</th><th>Summary</th><th></th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
           </div>
         </div>
-        <div id="msg"></div>
-        <div class="tablewrap">
-          <table>
-            <thead><tr><th>#</th><th>Company / Name</th><th>Phone</th><th>Status</th><th>Last called</th><th>Summary</th><th></th></tr></thead>
-            <tbody id="rows"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
 
-    <div>
-      <div class="card">
-        <div class="row" style="justify-content:space-between">
-          <b><span id="liveDot" class="dot"></span>Live call</b>
-          <div class="row">
-            <select id="liveSelect"><option value="">No active call</option></select>
-            <span id="liveTimer" class="muted"></span>
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <b><span id="liveDot" class="dot"></span>Live call</b>
+            <div class="row">
+              <select id="liveSelect"><option value="">No active call</option></select>
+              <span id="liveTimer" class="muted"></span>
+            </div>
           </div>
+          <div class="row" style="margin:10px 0">
+            <button id="listenBtn" class="green" disabled>Listen live</button>
+            <label class="muted">Vol <input id="vol" type="range" min="0" max="2" step="0.05" value="1" style="vertical-align:middle;padding:0;width:70px"></label>
+            <span class="muted">Caller <span id="mClient" class="meter"><div></div></span></span>
+            <span class="muted">AI <span id="mAi" class="meter"><div></div></span></span>
+            <button id="liveHangup" class="red" disabled>Hang up</button>
+          </div>
+          <div id="transcript"><div class="muted">Start a call to see the live transcript here.</div></div>
+          <div class="muted" style="margin-top:6px">Every AI call is recorded and appears under Recordings &amp; Transcripts when it ends.</div>
         </div>
-        <div class="row" style="margin:8px 0">
-          <button id="listenBtn" class="green" disabled>Listen live</button>
-          <label class="muted">Volume <input id="vol" type="range" min="0" max="2" step="0.05" value="1" style="vertical-align:middle;padding:0"></label>
-          <span class="muted">Caller <span id="mClient" class="meter"><div></div></span></span>
-          <span class="muted">AI <span id="mAi" class="meter"><div></div></span></span>
-          <button id="liveHangup" class="red" disabled>Hang up</button>
-        </div>
-        <div id="transcript"><div class="muted">Start a call to see the live transcript here.</div></div>
-        <div class="muted" style="margin-top:6px">The server records every phone call. The recording appears below when the call ends.</div>
-      </div>
+      </section>
 
-      <div class="card">
-        <div class="row" style="justify-content:space-between">
-          <b>Recordings &amp; transcripts</b>
-          <div class="row">
-            <input id="recSearch" placeholder="Search name, number, text">
-            <label class="muted"><input type="checkbox" id="recOnly" checked> Only with audio</label>
-            <button id="recRefresh" class="grey">Refresh</button>
+      <!-- Screen 2: Auto-Calling -->
+      <section id="view-autocall" class="hidden">
+        <div class="row" style="justify-content:space-between;margin-bottom:14px">
+          <h2 class="screen-head" style="margin:0">Auto-Calling &amp; Scheduler</h2>
+          <span id="qWindow" class="pill">Checking window…</span>
+        </div>
+
+        <div class="grid grid-even">
+          <div class="card">
+            <div class="row" style="justify-content:space-between">
+              <div>
+                <b>Queue Status:</b> <span id="qState" class="pill">Stopped</span>
+                <div id="qNow" class="muted" style="margin-top:6px">Calls every "Not called" lead in order.</div>
+              </div>
+              <div class="row">
+                <button id="qAutoBtn" class="grey">Auto: OFF</button>
+                <button id="qStart" class="green big">Start Queue Now</button>
+                <button id="qStop" class="red big hidden">Stop after this call</button>
+              </div>
+            </div>
+
+            <div class="progress"><div id="qBar"></div></div>
+
+            <div class="stats-grid">
+              <div class="stat"><b id="qPending">0</b><span>Not called</span></div>
+              <div class="stat"><b id="qDone">0</b><span>Called</span></div>
+              <div class="stat"><b id="qOk">0</b><span>Completed</span></div>
+              <div class="stat"><b id="qFail">0</b><span>Failed / no answer</span></div>
+            </div>
+
+            <div style="margin-top:14px">
+              <b style="display:block;margin-bottom:8px">Active Calls (<span id="qActiveCount">0</span>)</b>
+              <div id="qActiveList" class="stack"><div class="muted">No active calls right now.</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <b style="display:block;margin-bottom:12px">Schedule &amp; Concurrency</b>
+            <div class="stack">
+              <div class="row">
+                <label class="muted" style="flex:1">Start Time
+                  <input id="qStartTime" type="time" style="margin-top:4px;width:100%">
+                </label>
+                <label class="muted" style="flex:1">End Time
+                  <input id="qEndTime" type="time" style="margin-top:4px;width:100%">
+                </label>
+              </div>
+
+              <div class="row">
+                <span class="muted">Presets:</span>
+                <button type="button" class="grey q-preset" data-s="09:00" data-e="18:00" style="padding:4px 8px;font-size:12px">9 AM – 6 PM</button>
+                <button type="button" class="grey q-preset" data-s="09:30" data-e="19:30" style="padding:4px 8px;font-size:12px">9:30 AM – 7:30 PM</button>
+                <button type="button" class="grey q-preset" data-s="00:00" data-e="23:59" style="padding:4px 8px;font-size:12px">24/7</button>
+              </div>
+
+              <div>
+                <div class="muted" style="margin-bottom:6px">Calling Days</div>
+                <div id="qDays" class="days"></div>
+              </div>
+
+              <label class="row muted" style="cursor:pointer">
+                <input id="qRespect" type="checkbox">
+                <span>Obey schedule window for manual "Start Queue Now"</span>
+              </label>
+
+              <div>
+                <div class="row" style="justify-content:space-between;margin-bottom:4px">
+                  <span class="muted">Concurrent Calls</span>
+                  <b id="qConcVal">1 at a time</b>
+                </div>
+                <input id="qConc" type="range" min="1" max="10" step="1" value="1" style="width:100%;padding:0">
+              </div>
+
+              <label class="muted">Queue Language Mode
+                <select id="qLang" style="margin-top:4px">
+                  <option value="en">English (US)</option>
+                  <option value="auto">Auto</option>
+                  <option value="hi">Hindi / Hinglish</option>
+                </select>
+              </label>
+            </div>
           </div>
         </div>
-        <div id="recList"><div class="muted">Loading…</div></div>
-        <button id="recMore" class="grey hidden" style="margin-top:8px">Show more</button>
-      </div>
-    </div>
+      </section>
+
+      <!-- Screen 3: Add & Import Leads -->
+      <section id="view-import" class="hidden">
+        <h2 class="screen-head">Add &amp; Import Leads</h2>
+        <div class="grid grid-even">
+          <div class="card">
+            <b style="display:block;margin-bottom:12px">Add Single Lead</b>
+            <div class="stack">
+              <label class="muted">Name (Optional)
+                <input id="nName" placeholder="e.g. John Doe" style="margin-top:4px">
+              </label>
+              <label class="muted">Phone (Mandatory)
+                <input id="nPhone" placeholder="+1..." style="margin-top:4px">
+              </label>
+              <label class="muted">Email (Optional)
+                <input id="nEmail" type="email" placeholder="john@company.com" style="margin-top:4px">
+              </label>
+              <label class="muted">Company (Optional)
+                <input id="nCompany" placeholder="Company or shop name" style="margin-top:4px">
+              </label>
+              <label class="muted">Notes (Optional)
+                <input id="nNotes" placeholder="Industry, city, context..." style="margin-top:4px">
+              </label>
+              <button id="addBtn" class="big">Add Lead</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <b style="display:block;margin-bottom:6px">Excel Import / Export</b>
+            <div class="muted" style="margin-bottom:12px">
+              <b>Mandatory:</b> Phone &nbsp;·&nbsp; <b>Optional:</b> Name, Email, Company, Notes (other columns are auto-filled by calls).
+            </div>
+            <div class="stack">
+              <label class="muted">Excel File (.xlsx / .xls)
+                <input type="file" id="file" accept=".xlsx,.xls" style="margin-top:4px">
+              </label>
+              <label class="muted">Import Mode
+                <select id="mode" style="margin-top:4px">
+                  <option value="append">Append new leads</option>
+                  <option value="replace">Replace all leads</option>
+                </select>
+              </label>
+              <button id="uploadBtn" class="big">Upload Excel</button>
+              <div class="row" style="justify-content:space-between;padding-top:8px;border-top:1px solid var(--border)">
+                <a href="/api/excel/template">Download template (.xlsx)</a>
+                <a href="/api/excel/export">Export all leads (.xlsx)</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screen 4: Recordings & Transcripts -->
+      <section id="view-recordings" class="hidden">
+        <h2 class="screen-head">Recordings &amp; Transcripts</h2>
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:14px">
+            <div class="row">
+              <input id="recSearch" placeholder="Search name, number, text" style="min-width:230px">
+              <div class="tabs" id="recTabs">
+                <button data-rf="all" class="on">All</button>
+                <button data-rf="Completed">Completed</button>
+                <button data-rf="Voicemail">Voicemail</button>
+                <button data-rf="Failed">Failed</button>
+              </div>
+            </div>
+            <div class="row">
+              <label class="muted"><input type="checkbox" id="recOnly" checked> Only with audio</label>
+              <button id="recRefresh" class="grey">Refresh</button>
+            </div>
+          </div>
+          <div id="recList" class="rec-grid"><div class="muted">Loading…</div></div>
+          <button id="recMore" class="grey hidden" style="margin-top:12px">Show more</button>
+        </div>
+      </section>
+
+      <!-- Screen 5: System Status -->
+      <section id="view-status" class="hidden">
+        <h2 class="screen-head">System Status</h2>
+        <div class="card">
+          <div class="row" style="gap:10px">
+            <span id="wsState" class="pill bad">Live updates: offline</span>
+            <div id="status" class="row" style="gap:10px"></div>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
 </div>
 
@@ -199,12 +682,13 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const ACTIVE = ['Calling', 'In Progress', 'Manual Call'];
 const MANUAL = 'Manual Call';
+const VIEWS = ['workspace', 'autocall', 'import', 'recordings', 'status'];
 
 let pollTimer, dash, dashRetry = 0, dashTimer;
 let clients = [];
-const transcripts = new Map();   // clientId -> [{speaker, text}]
-const callStart = new Map();     // clientId -> ms when we first saw it active
-let selected = '';               // clientId shown in the live panel
+const transcripts = new Map();
+const callStart = new Map();
+let selected = '';
 
 // ---------------- API helpers ----------------
 async function api(path, options = {}) {
@@ -226,7 +710,24 @@ function showLogin() {
 function showApp() {
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   load(); loadHistory(); openDashboard();
-  clearInterval(pollTimer); pollTimer = setInterval(load, 10000); // fallback if the socket drops
+  clearInterval(pollTimer); pollTimer = setInterval(load, 10000);
+}
+
+// ---------------- Sidebar View Switching ----------------
+function switchView(view) {
+  if (!VIEWS.includes(view)) view = 'workspace';
+  localStorage.setItem('activeView', view);
+  if (location.hash !== '#' + view) window.history.replaceState(null, '', '#' + view);
+  for (const b of document.querySelectorAll('.nav-btn')) b.classList.toggle('on', b.dataset.view === view);
+  for (const v of VIEWS) $('view-' + v).classList.toggle('hidden', v !== view);
+}
+for (const btn of document.querySelectorAll('.nav-btn')) {
+  btn.onclick = () => switchView(btn.dataset.view);
+}
+{
+  const initialHash = location.hash.slice(1);
+  const saved = VIEWS.includes(initialHash) ? initialHash : localStorage.getItem('activeView');
+  if (saved && VIEWS.includes(saved)) switchView(saved);
 }
 
 // ---------------- Status + leads ----------------
@@ -244,12 +745,9 @@ async function loadStatus() {
   );
 }
 
-// Order: live calls, then not-called leads in dialing order (lowest id first,
-// the same order the queue uses), then called leads, most recent first.
 let filter = 'all', queue = { manualQueueActive: false, activeCalls: [] };
 const isPending = c => String(c.Status || '').toLowerCase() === 'pending';
 function parseLastCalled(v) {
-  // Server writes en-IN "27/12/2026, 2:22:19 am" (IST).
   const m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/i);
   if (!m) return Date.parse(v) || 0;
   let h = Number(m[4]) % 12; if (/pm/i.test(m[7] || '')) h += 12; else if (!m[7]) h = Number(m[4]);
@@ -265,6 +763,7 @@ function statusClass(st) {
 }
 function statusLabel(st) { return String(st || '').toLowerCase() === 'pending' ? 'Not called' : st; }
 
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function renderQueue() {
   const pending = clients.filter(isPending);
   const called = clients.filter(c => !isPending(c) && !ACTIVE.includes(c.Status));
@@ -274,19 +773,97 @@ function renderQueue() {
   $('qOk').textContent = ok;
   $('qFail').textContent = called.length - ok;
   $('qBar').style.width = clients.length ? Math.round(100 * called.length / clients.length) + '%' : '0';
+
   const running = !!queue.manualQueueActive;
+  const autoOn = !!queue.enabled;
+  const conc = Number(queue.maxConcurrent || 1);
   const live = clients.filter(c => ACTIVE.includes(c.Status));
   const next = pending.slice().sort((a, b) => a.id - b.id)[0];
-  $('qState').textContent = running ? 'Running' : 'Stopped';
-  $('qState').className = 'pill ' + (running ? 'ok' : '');
+
+  $('qState').textContent = running ? 'Running' : autoOn ? 'Auto Scheduled' : 'Stopped';
+  $('qState').className = 'pill ' + (running || autoOn ? 'ok' : '');
+  $('qBadge').textContent = running ? `${(queue.activeCalls || []).length}/${conc}` : autoOn ? 'Auto' : 'Off';
+  $('qBadge').className = 'pill ' + (running || autoOn ? 'ok' : '');
+
+  $('qAutoBtn').textContent = autoOn ? 'Auto: ON' : 'Auto: OFF';
+  $('qAutoBtn').className = autoOn ? 'green' : 'grey';
+
+  $('qWindow').textContent = (queue.withinWindow ? 'Inside Calling Window' : 'Outside Calling Window') +
+    (queue.timezone ? ` (${queue.timezone})` : '');
+  $('qWindow').className = 'pill ' + (queue.withinWindow ? 'ok' : 'live');
+
+  $('qStart').textContent = `Start Queue Now (${conc}x)`;
   $('qStart').classList.toggle('hidden', running);
   $('qStop').classList.toggle('hidden', !running);
   $('qStart').disabled = !pending.length;
+
   const parts = [];
   if (live.length) parts.push('Now calling: ' + live.map(c => c.Company || c.Name || c.Phone).join(', '));
   if (next) parts.push((running ? 'Next: ' : 'First up: ') + (next.Company || next.Name || next.Phone) + ' (#' + next.id + ')');
   if (!pending.length) parts.push('Every lead has been called.');
   $('qNow').textContent = parts.join(' · ');
+
+  // Sync scheduler settings inputs (avoid clobbering focused time input)
+  if (document.activeElement !== $('qStartTime') && queue.startTime) $('qStartTime').value = queue.startTime;
+  if (document.activeElement !== $('qEndTime') && queue.endTime) $('qEndTime').value = queue.endTime;
+  $('qRespect').checked = !!queue.respectScheduleForManualQueue;
+  $('qConc').value = String(conc);
+  $('qConcVal').textContent = conc + (conc === 1 ? ' at a time' : ' parallel');
+  if (queue.languageMode) $('qLang').value = queue.languageMode;
+
+  const days = Array.isArray(queue.days) ? queue.days : [1, 2, 3, 4, 5, 6];
+  const dayBox = $('qDays');
+  dayBox.replaceChildren();
+  DAY_NAMES.forEach((label, idx) => {
+    const b = el('button', 'day-btn' + (days.includes(idx) ? ' on' : ''), label);
+    b.type = 'button';
+    b.onclick = () => {
+      const nextDays = days.includes(idx) ? days.filter(d => d !== idx) : [...days, idx].sort((a, b) => a - b);
+      updateScheduler({ days: nextDays });
+    };
+    dayBox.appendChild(b);
+  });
+
+  const activeCalls = Array.isArray(queue.activeCalls) ? queue.activeCalls : [];
+  $('qActiveCount').textContent = `${activeCalls.length} / ${conc}`;
+  const actList = $('qActiveList');
+  actList.replaceChildren();
+  if (!activeCalls.length) {
+    actList.appendChild(el('div', 'muted', 'No active calls right now.'));
+  } else {
+    for (const c of activeCalls) {
+      const item = el('div', 'active-call');
+      const info = el('div');
+      info.append(
+        el('div', '', c.name || c.phone || 'Lead #' + c.clientId),
+        el('div', 'muted', [c.phone, c.provider].filter(Boolean).join(' · '))
+      );
+      const btns = el('div', 'row');
+      const view = el('button', 'green', 'View');
+      view.onclick = () => { selectCall(String(c.clientId)); switchView('workspace'); };
+      const hang = el('button', 'red', 'Hang up');
+      hang.onclick = () => act('/api/calls/hangup/' + c.clientId, {}, 'Hang up sent');
+      btns.append(view, hang);
+      item.append(info, btns);
+      actList.appendChild(item);
+    }
+  }
+}
+
+async function updateScheduler(patch) {
+  try {
+    const res = await fetch('/api/scheduler', {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error || 'Failed to update scheduler');
+    queue = data;
+    renderQueue();
+    say('Scheduler updated');
+  } catch (e) { say(e.message, true); }
 }
 
 function renderLeads() {
@@ -303,7 +880,7 @@ function renderLeads() {
     ['Not called (' + pending.length + ') · dialed top to bottom', pending, '', filter !== 'called'],
     ['Called (' + called.length + ')', called, 'called', filter !== 'pending'],
   ];
-  let shown = 0;
+  let shownCount = 0;
   for (const [title, list, cls, visible] of groups) {
     const rows = list.filter(match);
     if (!visible || !rows.length) continue;
@@ -350,10 +927,10 @@ function renderLeads() {
       }
       tr.appendChild(act);
       tbody.appendChild(tr);
-      shown++;
+      shownCount++;
     });
   }
-  if (!shown) { const tr = el('tr'); const td = el('td', 'muted', q ? 'No leads match your search.' : 'No leads here.'); td.colSpan = 7; tr.appendChild(td); tbody.appendChild(tr); }
+  if (!shownCount) { const tr = el('tr'); const td = el('td', 'muted', q ? 'No leads match your search.' : 'No leads here.'); td.colSpan = 7; tr.appendChild(td); tbody.appendChild(tr); }
   $('leadCount').textContent = '(' + clients.length + ')';
   renderQueue();
   renderLiveSelect();
@@ -367,7 +944,6 @@ function setClients(list) {
     const active = ACTIVE.includes(c.Status);
     if (active && !callStart.has(id)) callStart.set(id, Date.now());
     if (!active) callStart.delete(id);
-    // Follow a call automatically when it starts and nothing else is being watched.
     if (active && !ACTIVE.includes(before.get(id)) && !isActive(selected)) selectCall(id);
   }
   renderLeads();
@@ -389,7 +965,7 @@ async function manualCall(c) {
   const phone = agentPhone();
   if (!/^\+\d{8,15}$/.test(phone.replace(/[\s\-()]/g, ''))) {
     $('agentPhone').focus();
-    return say('Enter your phone with country code first (top of the page), e.g. +919876543210.', true);
+    return say('Enter your phone with country code first, e.g. +1...', true);
   }
   localStorage.setItem('agentPhone', phone);
   transcripts.set(String(c.id), []);
@@ -400,9 +976,11 @@ async function manualCall(c) {
   } catch (e) { say(e.message, true); }
 }
 
-
 // ---------------- Dashboard socket (live transcript + updates) ----------------
-function setWsState(text, cls) { const s = $('wsState'); s.textContent = 'Live updates: ' + text; s.className = 'pill ' + cls; }
+function setWsState(text, cls) {
+  const s = $('wsState'); s.textContent = 'Live updates: ' + text; s.className = 'pill ' + cls;
+  const d = $('wsDot'); d.className = 'pill ' + cls;
+}
 
 function openDashboard() {
   closeDashboard();
@@ -434,7 +1012,6 @@ function addTranscript(id, speaker, text) {
   if (!text) return;
   const list = transcripts.get(id) || [];
   const last = list.at(-1);
-  // Live transcription arrives in small fragments. Join fragments from the same speaker.
   if (last && speaker !== 'system' && last.speaker === speaker) last.text += text;
   else list.push({ speaker, text });
   transcripts.set(id, list);
@@ -495,7 +1072,6 @@ function selectCall(id) {
 function onCallEnded(msg) {
   const id = String(msg.clientId);
   if (id === selected) stopListening();
-  // The recording is written when the call finishes. Give S3 a moment, then refresh the list.
   setTimeout(loadHistory, 1500);
 }
 
@@ -507,7 +1083,6 @@ setInterval(() => {
 }, 1000);
 
 // ---------------- Live audio listen-in ----------------
-// The server sends binary frames: byte 0 = track (1 caller, 2 AI), then 16 kHz mono PCM16 LE.
 let monitor, audioCtx, gain, listening = false;
 const nextTime = { 1: 0, 2: 0 };
 let aiSources = [];
@@ -565,7 +1140,6 @@ function playPcm(track, buffer) {
   src.buffer = audio;
   src.connect(gain);
   const now = audioCtx.currentTime;
-  // Small jitter buffer per track. If a track falls far behind, jump back to live.
   if (nextTime[track] < now + 0.05 || nextTime[track] > now + 1.5) nextTime[track] = now + 0.15;
   src.start(nextTime[track]);
   nextTime[track] += audio.duration;
@@ -583,7 +1157,7 @@ setInterval(() => {
 }, 100);
 
 // ---------------- Recordings & transcripts ----------------
-let history = [], shown = 25;
+let history = [], shown = 25, recStatusFilter = 'all';
 
 async function loadHistory() {
   try {
@@ -605,48 +1179,85 @@ function fmtDuration(ms) {
   return Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's';
 }
 
+function leadLabelForPhone(phone, fallback) {
+  const clean = String(phone || '').replace(/\D/g, '').slice(-10);
+  const c = clients.find(x => String(x.Phone || '').replace(/\D/g, '').slice(-10) === clean);
+  return c?.Company || c?.Name || (fallback && fallback !== 'Unknown' ? fallback : '') || phone || 'Unknown';
+}
+
+function buildTranscriptBox(transcriptText) {
+  const box = el('div', 'rec-tbox hidden');
+  for (const rawLine of String(transcriptText || '').split(/\r?\n/)) {
+    const lineText = rawLine.trim();
+    if (!lineText) continue;
+    let cls = 'system', who = '', text = lineText;
+    if (/^AI:/i.test(lineText)) { cls = 'ai'; who = 'AI:'; text = lineText.slice(3).trim(); }
+    else if (/^Client:/i.test(lineText)) { cls = 'client'; who = 'Caller:'; text = lineText.slice(7).trim(); }
+    const item = el('div', 'line ' + cls);
+    if (who) item.appendChild(el('span', 'who', who));
+    item.appendChild(document.createTextNode(text));
+    box.appendChild(item);
+  }
+  return box;
+}
+
 function renderHistory() {
   const q = $('recSearch').value.trim().toLowerCase();
   const onlyAudio = $('recOnly').checked;
   const rows = history.filter(h =>
     (!onlyAudio || h.recordingFile) &&
-    (!q || [h.clientName, h.phone, h.summary, h.transcript, h.status].join(' ').toLowerCase().includes(q)));
+    (recStatusFilter === 'all' || String(h.status || '').toLowerCase() === recStatusFilter.toLowerCase()) &&
+    (!q || [h.clientName, h.phone, h.summary, h.transcript, h.status, leadLabelForPhone(h.phone, h.clientName)].join(' ').toLowerCase().includes(q)));
   const list = $('recList');
   list.replaceChildren();
-  if (!rows.length) list.appendChild(el('div', 'muted', onlyAudio ? 'No recordings yet. Uncheck "Only with audio" to see all calls.' : 'No calls yet.'));
+  if (!rows.length) list.appendChild(el('div', 'muted', onlyAudio ? 'No recordings match. Uncheck "Only with audio" to see all calls.' : 'No calls yet.'));
   for (const h of rows.slice(0, shown)) {
-    const box = el('div', 'rec');
+    const card = el('div', 'rec-card');
     const when = h.metrics?.startedAt ? new Date(h.metrics.startedAt).toLocaleString() : h.timestamp;
-    const head = el('div', 'row');
-    head.append(
-      el('b', '', h.clientName || 'Unknown'),
-      el('span', 'muted', h.phone),
-      el('span', 'pill ' + (h.status === 'Completed' ? 'ok' : h.status === 'Failed' ? 'bad' : ''), h.status || ''),
-      el('span', 'muted', when),
-      el('span', 'muted', fmtDuration(h.metrics?.durationMs)),
-      el('span', 'muted', h.direction || ''),
+    const title = leadLabelForPhone(h.phone, h.clientName);
+
+    const head = el('div', 'rec-head');
+    const left = el('div');
+    left.append(
+      el('div', 'rec-title', title),
+      el('div', 'rec-sub', [h.phone, when, fmtDuration(h.metrics?.durationMs)].filter(Boolean).join(' · '))
     );
-    box.appendChild(head);
-    if (h.summary) box.appendChild(el('div', '', h.summary));
+    const meta = el('div', 'rec-meta');
+    if (h.direction) meta.appendChild(el('span', 'pill', h.direction));
+    if (h.status) meta.appendChild(el('span', 'pill ' + statusClass(h.status), h.status));
+    head.append(left, meta);
+    card.appendChild(head);
+
+    if (h.summary) {
+      const sum = el('div', 'rec-summary', h.summary);
+      sum.title = h.summary;
+      card.appendChild(sum);
+    }
+
+    const footer = el('div', 'rec-footer');
     if (h.recordingFile) {
       const url = '/api/recordings/' + encodeURIComponent(h.recordingFile);
-      const row = el('div', 'row');
+      const player = el('div', 'rec-player');
       const audio = el('audio');
       audio.controls = true; audio.preload = 'none'; audio.src = url;
-      const dl = el('a', '', 'Download');
+      const dl = el('a', 'rec-dl', 'Download');
       dl.href = url; dl.download = h.recordingFile;
-      row.append(audio, dl);
-      box.appendChild(row);
+      player.append(audio, dl);
+      footer.appendChild(player);
     } else {
-      box.appendChild(el('div', 'muted', 'No recording for this call (it never connected, or was shorter than half a second).'));
+      footer.appendChild(el('div', 'muted', 'No recording (call did not connect or was under 0.5s).'));
     }
     if (h.transcript) {
-      const d = el('details');
-      d.appendChild(el('summary', 'muted', 'Transcript'));
-      d.appendChild(el('pre', '', h.transcript));
-      box.appendChild(d);
+      const box = buildTranscriptBox(h.transcript);
+      const btn = el('button', 'rec-tbtn', 'View transcript');
+      btn.onclick = () => {
+        const closed = box.classList.toggle('hidden');
+        btn.textContent = closed ? 'View transcript' : 'Hide transcript';
+      };
+      footer.append(btn, box);
     }
-    list.appendChild(box);
+    card.appendChild(footer);
+    list.appendChild(card);
   }
   $('recMore').classList.toggle('hidden', rows.length <= shown);
 }
@@ -670,13 +1281,27 @@ for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => {
 };
 $('qStart').onclick = async () => {
   const n = clients.filter(isPending).length;
-  if (!confirm('Start calling ' + n + ' lead(s), one after another?')) return;
+  const conc = Number(queue.maxConcurrent || 1);
+  if (!confirm(`Start calling ${n} lead(s) (${conc} at a time)?`)) return;
   try {
-    const r = await api('/api/calls/start-queue', json({ maxConcurrent: 1 }));
+    const r = await api('/api/calls/start-queue', json({ maxConcurrent: conc, languageMode: $('qLang').value }));
     queue = r.state || { ...queue, manualQueueActive: true };
     say('Auto-calling started'); renderQueue();
   } catch (e) { say(e.message, true); }
 };
+$('qAutoBtn').onclick = () => updateScheduler({ enabled: !queue.enabled });
+$('qStartTime').onchange = e => updateScheduler({ startTime: e.target.value });
+$('qEndTime').onchange = e => updateScheduler({ endTime: e.target.value });
+for (const b of document.querySelectorAll('.q-preset')) {
+  b.onclick = () => updateScheduler({ startTime: b.dataset.s, endTime: b.dataset.e });
+}
+$('qRespect').onchange = e => updateScheduler({ respectScheduleForManualQueue: e.target.checked });
+$('qConc').oninput = e => {
+  const v = Number(e.target.value);
+  $('qConcVal').textContent = v + (v === 1 ? ' at a time' : ' parallel');
+};
+$('qConc').onchange = e => updateScheduler({ maxConcurrent: Number(e.target.value) });
+$('qLang').onchange = e => updateScheduler({ languageMode: e.target.value });
 $('qStop').onclick = async () => {
   try {
     const r = await api('/api/calls/stop-queue', json({}));
@@ -696,12 +1321,24 @@ $('vol').oninput = e => { if (gain) gain.gain.value = Number(e.target.value); };
 $('recRefresh').onclick = loadHistory;
 $('recSearch').oninput = () => { shown = 25; renderHistory(); };
 $('recOnly').onchange = () => { shown = 25; renderHistory(); };
+for (const b of document.querySelectorAll('#recTabs button')) b.onclick = () => {
+  recStatusFilter = b.dataset.rf;
+  for (const x of document.querySelectorAll('#recTabs button')) x.classList.toggle('on', x === b);
+  shown = 25;
+  renderHistory();
+};
 $('recMore').onclick = () => { shown += 25; renderHistory(); };
 
 $('addBtn').onclick = async () => {
   try {
-    await api('/api/clients', json({ Name: $('nName').value, Phone: $('nPhone').value, Company: $('nCompany').value, Notes: $('nNotes').value }));
-    for (const id of ['nName', 'nPhone', 'nCompany', 'nNotes']) $(id).value = '';
+    await api('/api/clients', json({
+      Name: $('nName').value,
+      Phone: $('nPhone').value,
+      Email: $('nEmail').value,
+      Company: $('nCompany').value,
+      Notes: $('nNotes').value,
+    }));
+    for (const id of ['nName', 'nPhone', 'nEmail', 'nCompany', 'nNotes']) $(id).value = '';
     say('Lead added'); load();
   } catch (e) { say(e.message, true); }
 };
