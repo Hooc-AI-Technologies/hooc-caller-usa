@@ -66,6 +66,8 @@ import {
   placePlivoCall,
   hangupPlivoCall,
   buildPlivoStreamXml,
+  placePlivoManualAgentCall,
+  buildPlivoManualBridgeXml,
 } from './plivoClient.js';
 import {
   clearSessionCookie,
@@ -892,7 +894,8 @@ function finishManual(m, agentStatus) {
 
 app.post('/api/calls/manual/:id', async (req, res) => {
   try {
-    if (!isTwilioConfigured()) return res.status(400).json({ error: 'Twilio is not configured.' });
+    const provider = getActiveTelephonyProvider();
+    if (!provider) return res.status(400).json({ error: 'No telephony provider is configured.' });
     const client = excelStore.getClientById(req.params.id);
     if (!client) return res.status(404).json({ error: 'Lead not found.' });
     if (isBusy(client)) return res.status(409).json({ error: 'This lead is already on a call.' });
@@ -905,30 +908,40 @@ app.post('/api/calls/manual/:id', async (req, res) => {
     if (phoneKey(agentPhone) === phoneKey(leadPhone)) return res.status(400).json({ error: 'Your phone and the lead phone are the same.' });
 
     const token = randomUUID();
-    const m = { token, client, agentPhone, leadPhone, startedAt: Date.now(), previousStatus: client.Status, lines: [] };
+    const m = { token, provider, client, agentPhone, leadPhone, startedAt: Date.now(), previousStatus: client.Status, lines: [] };
     m.log = text => {
       m.lines.push('[System] ' + text);
       broadcastDashboard({ type: 'transcript', clientId: client.id, speaker: 'system', text });
     };
     manualCalls.set(client.id, m);
-    // Safety net if Twilio never reports the end of the call.
+    // Safety net if provider never reports the end of the call.
     m.timer = setTimeout(() => finishManual(m, 'timeout'), 3 * 60 * 60 * 1000);
     excelStore.updateClient(client.id, { Status: MANUAL_STATUS });
     m.log('Manual call: ringing your phone ' + agentPhone + '. Answer it to be connected to ' + (client.Company || client.Name || leadPhone) + '.');
     const q = '?clientId=' + client.id + '&token=' + token;
     try {
-      const call = await placeManualAgentCall({
-        agentPhone,
-        twimlUrl: publicBase() + '/twiml/manual' + q,
-        statusCallbackUrl: publicBase() + '/manual-status' + q,
-      });
-      m.sid = call.sid;
+      if (provider === 'plivo') {
+        const call = await placePlivoManualAgentCall({
+          agentPhone,
+          answerUrl: publicBase() + '/plivo/manual' + q,
+          hangupUrl: publicBase() + '/plivo/manual-hangup' + q,
+        });
+        m.requestUuid = call.request_uuid;
+        m.callUuid = call.call_uuid;
+      } else {
+        const call = await placeManualAgentCall({
+          agentPhone,
+          twimlUrl: publicBase() + '/twiml/manual' + q,
+          statusCallbackUrl: publicBase() + '/manual-status' + q,
+        });
+        m.sid = call.sid;
+      }
     } catch (err) {
       m.log('Could not ring your phone: ' + err.message);
       finishManual(m, 'failed');
       return res.status(502).json({ error: 'Could not ring your phone: ' + err.message });
     }
-    res.json({ ok: true, agentPhone, callSid: m.sid });
+    res.json({ ok: true, provider, agentPhone, callSid: m.sid || m.callUuid || m.requestUuid });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -938,10 +951,62 @@ app.post('/api/calls/manual/:id/hangup', async (req, res) => {
   const m = manualCalls.get(Number(req.params.id));
   if (!m) return res.status(404).json({ error: 'No manual call for this lead.' });
   try {
-    if (m.sid) await hangupTwilioCall(m.sid, !m.answeredAt);
-    else finishManual(m, 'canceled');
+    if (m.provider === 'plivo') {
+      if (m.callUuid || m.requestUuid) await hangupPlivoCall(m.callUuid || m.requestUuid, !m.callUuid);
+      else finishManual(m, 'canceled');
+    } else if (m.sid) {
+      await hangupTwilioCall(m.sid, !m.answeredAt);
+    } else {
+      finishManual(m, 'canceled');
+    }
     res.json({ ok: true });
   } catch (err) { res.status(502).json({ error: err.message }); }
+});
+
+app.all('/plivo/manual', (req, res) => {
+  const m = manualFor(req);
+  if (!m || m.done) return rejectCall(res);
+  m.answeredAt = Date.now();
+  m.callUuid = req.body?.CallUUID || req.query.CallUUID || m.callUuid;
+  m.log('You answered. Dialing ' + m.leadPhone + '…');
+  const q = '?clientId=' + m.client.id + '&token=' + m.token;
+  res.type('text/xml').send(buildPlivoManualBridgeXml({
+    leadPhone: m.leadPhone,
+    leadLabel: String(m.client.Company || m.client.Name || 'the lead').replace(/[<>&]/g, ''),
+    actionUrl: publicBase() + '/plivo/manual-dial-done' + q,
+  }));
+});
+
+app.all('/plivo/manual-dial-done', (req, res) => {
+  const m = manualFor(req);
+  if (m && !m.done) {
+    const rawSt = String(req.body?.DialBLegStatus || req.body?.DialStatus || req.query?.DialStatus || 'failed').toLowerCase();
+    const mapped = { completed: 'completed', answer: 'completed', answered: 'completed', 'no-answer': 'no-answer', no_answer: 'no-answer', busy: 'busy', cancel: 'canceled', canceled: 'canceled' };
+    m.dial = {
+      status: mapped[rawSt] || 'failed',
+      duration: Number(req.body?.DialBLegDuration || req.body?.Duration || req.query?.Duration || 0),
+    };
+    m.log('Lead call result: ' + m.dial.status + '.');
+  }
+  res.type('text/xml').send('<Response><Hangup/></Response>');
+});
+
+app.all('/plivo/manual-hangup', (req, res) => {
+  const m = manualFor(req);
+  const cause = String(req.body?.HangupCause || req.query?.HangupCause || '').toUpperCase();
+  if (m && !m.done) {
+    const mapped = {
+      NORMAL_CLEARING: 'completed',
+      NO_ANSWER: 'no-answer',
+      NO_USER_RESPONSE: 'no-answer',
+      USER_BUSY: 'busy',
+      ORIGINATOR_CANCEL: 'canceled',
+    };
+    const st = mapped[cause] || 'failed';
+    if (m.answeredAt && !m.dial) setTimeout(() => finishManual(m, st), 4000);
+    else finishManual(m, st);
+  }
+  res.sendStatus(200);
 });
 
 // Agent answered: announce the lead, then dial and bridge.
