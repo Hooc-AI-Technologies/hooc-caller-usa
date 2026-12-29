@@ -444,7 +444,7 @@
         <span id="qBadge" class="pill">Off</span>
       </button>
       <button class="nav-btn" data-view="import">
-        <span>Import / Export Excel</span>
+        <span>Add &amp; Import Leads</span>
       </button>
       <button class="nav-btn" data-view="recordings">
         <span>Recordings &amp; Transcripts</span>
@@ -599,28 +599,56 @@
         </div>
       </section>
 
-      <!-- Screen 3: Import / Export Excel -->
+      <!-- Screen 3: Add & Import Leads -->
       <section id="view-import" class="hidden">
-        <h2 class="screen-head">Import / Export Excel</h2>
-        <div class="card" style="max-width:560px">
-          <b style="display:block;margin-bottom:6px">Excel Import / Export</b>
-          <div class="muted" style="margin-bottom:12px">
-            <b>Mandatory:</b> Phone &nbsp;·&nbsp; <b>Optional:</b> Name, Email, Company, Notes (other columns are auto-filled by calls).
+        <h2 class="screen-head">Add &amp; Import Leads</h2>
+        <div class="grid grid-even">
+          <div class="card">
+            <b style="display:block;margin-bottom:12px">Add Single Lead</b>
+            <div class="stack">
+              <div class="row">
+                <label class="muted" style="flex:1">Phone (Mandatory)
+                  <input id="iPhone" placeholder="+1..." style="margin-top:4px;width:100%">
+                </label>
+                <label class="muted" style="flex:1">Name (Optional)
+                  <input id="iName" placeholder="e.g. John Doe" style="margin-top:4px;width:100%">
+                </label>
+              </div>
+              <div class="row">
+                <label class="muted" style="flex:1">Email (Optional)
+                  <input id="iEmail" type="email" placeholder="john@company.com" style="margin-top:4px;width:100%">
+                </label>
+                <label class="muted" style="flex:1">Company (Optional)
+                  <input id="iCompany" placeholder="Company or shop name" style="margin-top:4px;width:100%">
+                </label>
+              </div>
+              <label class="muted">Notes (Optional)
+                <input id="iNotes" placeholder="Industry, city, context..." style="margin-top:4px">
+              </label>
+              <button id="iAddBtn" class="big">Add Lead</button>
+            </div>
           </div>
-          <div class="stack">
-            <label class="muted">Excel File (.xlsx / .xls)
-              <input type="file" id="file" accept=".xlsx,.xls" style="margin-top:4px">
-            </label>
-            <label class="muted">Import Mode
-              <select id="mode" style="margin-top:4px">
-                <option value="append">Append new leads</option>
-                <option value="replace">Replace all leads</option>
-              </select>
-            </label>
-            <button id="uploadBtn" class="big">Upload Excel</button>
-            <div class="row" style="justify-content:space-between;padding-top:8px;border-top:1px solid var(--border)">
-              <a href="/api/excel/template">Download template (.xlsx)</a>
-              <a href="/api/excel/export">Export all leads (.xlsx)</a>
+
+          <div class="card">
+            <b style="display:block;margin-bottom:6px">Excel Import / Export</b>
+            <div class="muted" style="margin-bottom:12px">
+              <b>Mandatory:</b> Phone &nbsp;·&nbsp; <b>Optional:</b> Name, Email, Company, Notes (other columns are auto-filled by calls).
+            </div>
+            <div class="stack">
+              <label class="muted">Excel File (.xlsx / .xls)
+                <input type="file" id="file" accept=".xlsx,.xls" style="margin-top:4px">
+              </label>
+              <label class="muted">Import Mode
+                <select id="mode" style="margin-top:4px">
+                  <option value="append">Append new leads</option>
+                  <option value="replace">Replace all leads</option>
+                </select>
+              </label>
+              <button id="uploadBtn" class="big">Upload Excel</button>
+              <div class="row" style="justify-content:space-between;padding-top:8px;border-top:1px solid var(--border)">
+                <a href="/api/excel/template">Download template (.xlsx)</a>
+                <a href="/api/excel/export">Export all leads (.xlsx)</a>
+              </div>
             </div>
           </div>
         </div>
@@ -1322,21 +1350,26 @@ $('toggleAddBtn').onclick = () => {
   if (!closed) $('nPhone').focus();
 };
 
-$('addBtn').onclick = async () => {
+async function submitLead(prefix, onSuccess) {
   try {
     await api('/api/clients', json({
-      Name: $('nName').value,
-      Phone: $('nPhone').value,
-      Email: $('nEmail').value,
-      Company: $('nCompany').value,
-      Notes: $('nNotes').value,
+      Name: $(prefix + 'Name').value,
+      Phone: $(prefix + 'Phone').value,
+      Email: $(prefix + 'Email').value,
+      Company: $(prefix + 'Company').value,
+      Notes: $(prefix + 'Notes').value,
     }));
-    for (const id of ['nName', 'nPhone', 'nEmail', 'nCompany', 'nNotes']) $(id).value = '';
-    $('quickAdd').classList.add('hidden');
-    $('toggleAddBtn').textContent = '+ Add Lead';
+    for (const s of ['Name', 'Phone', 'Email', 'Company', 'Notes']) $(prefix + s).value = '';
+    if (onSuccess) onSuccess();
     say('Lead added'); load();
   } catch (e) { say(e.message, true); }
-};
+}
+
+$('addBtn').onclick = () => submitLead('n', () => {
+  $('quickAdd').classList.add('hidden');
+  $('toggleAddBtn').textContent = '+ Add Lead';
+});
+$('iAddBtn').onclick = () => submitLead('i');
 
 $('uploadBtn').onclick = async () => {
   const f = $('file').files[0];
