@@ -248,6 +248,7 @@ test('local HTTP, provider callbacks, websocket startup and hangup', { timeout: 
   assert.equal(webhooks.length, 3);
   const beforeFailure = provider.length;
   row.Name = 'Different lead';
+  row.Company = 'Different Company LLC'; // the opener names the business, so a new one needs a new greeting
   failPreview = true;
   const failed = await start();
   assert.equal(failed.status, 400);
