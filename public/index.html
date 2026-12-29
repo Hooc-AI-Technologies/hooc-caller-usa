@@ -89,6 +89,9 @@
   button.green:hover:not(:disabled) { background: #15803d; }
   button:disabled { opacity: .45; cursor: default; }
   button.big { padding: 10px 16px; font-weight: 600; }
+  button.del { background: transparent; color: #dc2626; border: 1px solid #fca5a5; }
+  td.chk, th.chk { width: 28px; padding-right: 0; }
+  td.chk input, th.chk input { padding: 0; width: 16px; height: 16px; cursor: pointer; }
 
   /* Login */
   #login {
@@ -472,6 +475,7 @@
               </div>
               <input id="leadSearch" placeholder="Search name, company, phone" style="min-width:170px">
               <input id="agentPhone" placeholder="Your phone (+1...)" title="Used by 'Call myself'. Rings your phone first, then connects you to the lead." style="width:155px">
+              <button id="delSelected" class="red hidden">Delete selected</button>
               <button id="toggleAddBtn" class="grey">+ Add Lead</button>
               <button id="refreshBtn" class="grey">Refresh</button>
             </div>
@@ -488,7 +492,7 @@
           </div>
           <div class="tablewrap">
             <table>
-              <thead><tr><th>#</th><th>Company / Name</th><th>Phone</th><th>Status</th><th>Last called</th><th>Summary</th><th></th></tr></thead>
+              <thead><tr><th class="chk"><input type="checkbox" id="selAll" title="Select all shown"></th><th>#</th><th>Company / Name</th><th>Phone</th><th>Status</th><th>Last called</th><th>Summary</th><th></th></tr></thead>
               <tbody id="rows"></tbody>
             </table>
           </div>
@@ -760,6 +764,7 @@ async function loadStatus() {
   );
 }
 
+const picked = new Set();
 let filter = 'all', queue = { manualQueueActive: false, activeCalls: [] };
 const isPending = c => String(c.Status || '').toLowerCase() === 'pending';
 function parseLastCalled(v) {
@@ -899,9 +904,14 @@ function renderLeads() {
   for (const [title, list, cls, visible] of groups) {
     const rows = list.filter(match);
     if (!visible || !rows.length) continue;
-    const sep = el('tr', 'sep'); const td = el('td', '', title); td.colSpan = 7; sep.appendChild(td); tbody.appendChild(sep);
+    const sep = el('tr', 'sep'); const td = el('td', '', title); td.colSpan = 8; sep.appendChild(td); tbody.appendChild(sep);
     rows.forEach((c, i) => {
       const tr = el('tr', cls + (list === pending && i === 0 && !q ? ' next' : ''));
+      const ck = el('td', 'chk');
+      const box = document.createElement('input'); box.type = 'checkbox';
+      box.checked = picked.has(c.id); box.disabled = ACTIVE.includes(c.Status);
+      box.onchange = () => { box.checked ? picked.add(c.id) : picked.delete(c.id); updatePicked(); };
+      ck.appendChild(box); tr.appendChild(ck);
       tr.appendChild(el('td', 'muted', String(c.id)));
       const who = el('td');
       who.appendChild(el('div', '', c.Company || c.Name || '—'));
@@ -938,17 +948,42 @@ function renderLeads() {
         me.title = 'Talk to this lead yourself, no AI. Your phone rings first.';
         me.style.marginLeft = '4px';
         me.onclick = () => manualCall(c);
-        act.append(call, me);
+        const del = el('button', 'del', 'Delete');
+        del.title = 'Remove this lead and its phone number';
+        del.style.marginLeft = '4px';
+        del.onclick = () => deleteLeads([c.id], (c.Company || c.Name || c.Phone) + ' (' + c.Phone + ')');
+        act.append(call, me, del);
       }
       tr.appendChild(act);
       tbody.appendChild(tr);
       shownCount++;
     });
   }
-  if (!shownCount) { const tr = el('tr'); const td = el('td', 'muted', q ? 'No leads match your search.' : 'No leads here.'); td.colSpan = 7; tr.appendChild(td); tbody.appendChild(tr); }
+  if (!shownCount) { const tr = el('tr'); const td = el('td', 'muted', q ? 'No leads match your search.' : 'No leads here.'); td.colSpan = 8; tr.appendChild(td); tbody.appendChild(tr); }
   $('leadCount').textContent = '(' + clients.length + ')';
+  for (const id of [...picked]) if (!clients.some(c => c.id === id)) picked.delete(id);
+  updatePicked();
   renderQueue();
   renderLiveSelect();
+}
+
+// ---------------- Delete leads ----------------
+function updatePicked() {
+  const b = $('delSelected');
+  b.classList.toggle('hidden', !picked.size);
+  b.textContent = 'Delete selected (' + picked.size + ')';
+  const boxes = [...document.querySelectorAll('#rows td.chk input:not(:disabled)')];
+  $('selAll').checked = boxes.length > 0 && boxes.every(x => x.checked);
+}
+async function deleteLeads(ids, label) {
+  const what = ids.length === 1 ? 'Delete ' + label + '?' : 'Delete ' + ids.length + ' leads and their phone numbers?';
+  if (!confirm(what + '\nCall history and recordings are kept.')) return;
+  try {
+    const r = await api('/api/clients/delete', json({ ids }));
+    for (const id of ids) picked.delete(id);
+    say('Deleted ' + r.deleted + ' lead(s)' + (r.skipped.length ? '. ' + r.skipped.length + ' on a call were skipped.' : ''));
+    load();
+  } catch (e) { say(e.message, true); }
 }
 
 function setClients(list) {
@@ -1289,6 +1324,13 @@ $('pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn'
 $('logoutBtn').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST' }); showLogin(); };
 $('refreshBtn').onclick = load;
 $('leadSearch').oninput = renderLeads;
+$('delSelected').onclick = () => deleteLeads([...picked]);
+$('selAll').onchange = e => {
+  for (const box of document.querySelectorAll('#rows td.chk input:not(:disabled)')) {
+    box.checked = e.target.checked;
+    box.onchange();
+  }
+};
 for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => {
   filter = b.dataset.f;
   for (const x of document.querySelectorAll('#tabs button')) x.classList.toggle('on', x === b);

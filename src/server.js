@@ -675,6 +675,26 @@ app.patch('/api/clients/:id', (req, res) => {
   res.json({ client: updated });
 });
 
+// Delete one lead (DELETE /api/clients/:id) or several (POST /api/clients/delete { ids }).
+// Leads on a call are skipped. Call history and recordings are kept.
+function deleteLeads(ids) {
+  const wanted = [...new Set((ids || []).map(Number).filter(Number.isFinite))];
+  const skipped = wanted.filter(id => activeCallSessions.has(id) || manualCalls.has(id));
+  const removed = excelStore.deleteClients(wanted.filter(id => !skipped.includes(id)));
+  return { deleted: removed.length, skipped };
+}
+app.delete('/api/clients/:id', (req, res) => {
+  const { deleted, skipped } = deleteLeads([req.params.id]);
+  if (skipped.length) return res.status(409).json({ error: 'Lead is on a call.' });
+  if (!deleted) return res.status(404).json({ error: 'Client not found.' });
+  res.json({ ok: true, deleted });
+});
+app.post('/api/clients/delete', (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  if (!ids.length) return res.status(400).json({ error: 'No leads selected.' });
+  if (ids.length > 1000) return res.status(400).json({ error: 'Too many leads at once.' });
+  res.json({ ok: true, ...deleteLeads(ids) });
+});
 app.post('/api/excel/upload', upload.single('file'), (req, res) => {
   try {
     if (!req.file) {

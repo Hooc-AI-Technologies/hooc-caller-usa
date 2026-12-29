@@ -9,6 +9,7 @@ import {
   loadClientsFromMongo,
   upsertClientInMongo,
   replaceAllClientsInMongo,
+  deleteClientsFromMongo,
 } from './mongoStore.js';
 
 const DATA_DIR = path.resolve('data');
@@ -285,6 +286,15 @@ class ExcelStore extends EventEmitter {
     return { ...current };
   }
 
+  deleteClients(ids) {
+    const drop = new Set((ids || []).map(Number));
+    const removed = this.rows.filter((r) => drop.has(r.id));
+    if (!removed.length) return [];
+    this.rows = this.rows.filter((r) => !drop.has(r.id));
+    this.saveToDisk();
+    deleteClientsFromMongo(removed.map((r) => r.id));
+    return removed.map((r) => ({ ...r }));
+  }
   importFromBuffer(buffer, { mode = 'replace' } = {}) {
     const wb = XLSX.read(buffer, { type: 'buffer' });
     const sheetName = wb.SheetNames[0];

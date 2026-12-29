@@ -61,6 +61,10 @@ export function upsertClientInMongo(row) {
   );
 }
 
+export function deleteClientsFromMongo(ids) {
+  if (!db || !ids?.length) return;
+  enqueue(() => db.collection('clients').deleteMany({ id: { $in: ids } }));
+}
 export function replaceAllClientsInMongo(rows) {
   if (!db) return;
   const cleanRows = rows.map((r) => {
