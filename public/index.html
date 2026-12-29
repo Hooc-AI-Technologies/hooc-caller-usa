@@ -89,7 +89,10 @@
   button.green:hover:not(:disabled) { background: #15803d; }
   button:disabled { opacity: .45; cursor: default; }
   button.big { padding: 10px 16px; font-weight: 600; }
-  button.del { background: transparent; color: #dc2626; border: 1px solid #fca5a5; }
+  button.del { background: transparent; color: #dc2626; border: 1px solid #fca5a5; padding: 6px 8px; line-height: 0; vertical-align: middle; }
+  button.del:hover { background: #fee2e2; }
+  table:not(.selecting) .chk { display: none; }
+  #selectBtn.on { outline: 2px solid #2563eb; }
   td.chk, th.chk { width: 28px; padding-right: 0; }
   td.chk input, th.chk input { padding: 0; width: 16px; height: 16px; cursor: pointer; }
 
@@ -475,7 +478,8 @@
               </div>
               <input id="leadSearch" placeholder="Search name, company, phone" style="min-width:170px">
               <input id="agentPhone" placeholder="Your phone (+1...)" title="Used by 'Call myself'. Rings your phone first, then connects you to the lead." style="width:155px">
-              <button id="delSelected" class="red hidden">Delete selected</button>
+              <button id="selectBtn" class="grey" title="Tick several leads to delete them together">Select</button>
+              <button id="delSelected" class="red hidden" title="Delete the ticked leads"></button>
               <button id="toggleAddBtn" class="grey">+ Add Lead</button>
               <button id="refreshBtn" class="grey">Refresh</button>
             </div>
@@ -491,7 +495,7 @@
             </div>
           </div>
           <div class="tablewrap">
-            <table>
+            <table id="leadTable">
               <thead><tr><th class="chk"><input type="checkbox" id="selAll" title="Select all shown"></th><th>#</th><th>Company / Name</th><th>Phone</th><th>Status</th><th>Last called</th><th>Summary</th><th></th></tr></thead>
               <tbody id="rows"></tbody>
             </table>
@@ -765,6 +769,8 @@ async function loadStatus() {
 }
 
 const picked = new Set();
+let selecting = false;
+const TRASH_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg>';
 let filter = 'all', queue = { manualQueueActive: false, activeCalls: [] };
 const isPending = c => String(c.Status || '').toLowerCase() === 'pending';
 function parseLastCalled(v) {
@@ -948,8 +954,10 @@ function renderLeads() {
         me.title = 'Talk to this lead yourself, no AI. Your phone rings first.';
         me.style.marginLeft = '4px';
         me.onclick = () => manualCall(c);
-        const del = el('button', 'del', 'Delete');
-        del.title = 'Remove this lead and its phone number';
+        const del = el('button', 'del');
+        del.innerHTML = TRASH_ICON;
+        del.setAttribute('aria-label', 'Delete lead');
+        del.title = 'Delete this lead';
         del.style.marginLeft = '4px';
         del.onclick = () => deleteLeads([c.id], (c.Company || c.Name || c.Phone) + ' (' + c.Phone + ')');
         act.append(call, me, del);
@@ -970,8 +978,12 @@ function renderLeads() {
 // ---------------- Delete leads ----------------
 function updatePicked() {
   const b = $('delSelected');
-  b.classList.toggle('hidden', !picked.size);
-  b.textContent = 'Delete selected (' + picked.size + ')';
+  b.classList.toggle('hidden', !selecting || !picked.size);
+  b.innerHTML = TRASH_ICON + ' <span style="vertical-align:middle">(' + picked.size + ')</span>';
+  b.setAttribute('aria-label', 'Delete ' + picked.size + ' selected leads');
+  $('leadTable').classList.toggle('selecting', selecting);
+  $('selectBtn').textContent = selecting ? 'Done' : 'Select';
+  $('selectBtn').classList.toggle('on', selecting);
   const boxes = [...document.querySelectorAll('#rows td.chk input:not(:disabled)')];
   $('selAll').checked = boxes.length > 0 && boxes.every(x => x.checked);
 }
@@ -981,6 +993,7 @@ async function deleteLeads(ids, label) {
   try {
     const r = await api('/api/clients/delete', json({ ids }));
     for (const id of ids) picked.delete(id);
+    if (!picked.size) selecting = false;
     say('Deleted ' + r.deleted + ' lead(s)' + (r.skipped.length ? '. ' + r.skipped.length + ' on a call were skipped.' : ''));
     load();
   } catch (e) { say(e.message, true); }
@@ -1324,6 +1337,11 @@ $('pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn'
 $('logoutBtn').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST' }); showLogin(); };
 $('refreshBtn').onclick = load;
 $('leadSearch').oninput = renderLeads;
+$('selectBtn').onclick = () => {
+  selecting = !selecting;
+  if (!selecting) picked.clear();
+  renderLeads();
+};
 $('delSelected').onclick = () => deleteLeads([...picked]);
 $('selAll').onchange = e => {
   for (const box of document.querySelectorAll('#rows td.chk input:not(:disabled)')) {
