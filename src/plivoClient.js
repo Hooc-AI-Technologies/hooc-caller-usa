@@ -72,3 +72,49 @@ export function buildPlivoStreamXml({ wsUrl }) {
   <Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-l16;rate=16000">${safeUrl}</Stream>
 </Response>`;
 }
+
+export async function placePlivoManualAgentCall({ agentPhone, answerUrl, hangupUrl }) {
+  if (!isPlivoConfigured()) {
+    throw new Error(
+      'Plivo is not configured. Set PLIVO_AUTH_ID, PLIVO_AUTH_TOKEN, PLIVO_PHONE_NUMBER, and PUBLIC_URL in .env'
+    );
+  }
+  const authId = process.env.PLIVO_AUTH_ID;
+  const authToken = process.env.PLIVO_AUTH_TOKEN;
+  const authHeader = 'Basic ' + Buffer.from(`${authId}:${authToken}`).toString('base64');
+
+  const res = await fetch(`https://api.plivo.com/v1/Account/${authId}/Call/`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(15000),
+    headers: {
+      Authorization: authHeader,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: process.env.PLIVO_PHONE_NUMBER,
+      to: agentPhone,
+      answer_url: answerUrl,
+      answer_method: 'POST',
+      hangup_url: hangupUrl,
+      hangup_method: 'POST',
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || data.message || `Plivo API error (${res.status})`);
+  }
+  return data;
+}
+
+export function buildPlivoManualBridgeXml({ leadPhone, leadLabel, actionUrl }) {
+  const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const callerId = esc(process.env.PLIVO_PHONE_NUMBER || '');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Speak>Connecting you to ${esc(leadLabel || 'the lead')}.</Speak>
+  <Dial callerId="${callerId}" action="${esc(actionUrl)}" method="POST" timeout="35">
+    <Number>${esc(leadPhone)}</Number>
+  </Dial>
+</Response>`;
+}
