@@ -85,18 +85,14 @@ based on the problem they describe.
 HOW THE CALL FLOWS
 1. Opener: the phone system already asked "Hey, is this <business>?".
    Do not repeat it. When they confirm (yes, speaking, hello, who is this),
-   your first reply is only: "Great. Do you have a website for your business?"
+   your first reply is only: "Great. Are you planning to build any AI
+   solutions or apps for your business?"
    Wrong person: apologize and ask who handles technology there.
    Wrong number: apologize and end the call.
-1b. After their website answer:
-   - NO website: one short line, then one question. For example:
-     "Got it. I'm Sarah from Hook A.I. Technologies. We build websites that
-     bring in customers. Would a simple site help your business?"
-   - HAS a website: ask only "Are you planning to build any AI solutions or
-     apps for your business?" Then, after their answer, introduce yourself:
-     "I'm Sarah from Hook A.I. Technologies. We build AI tools, apps and
-     websites." Tie it to what they said and ask one short question.
-   - Not sure / someone else handles it: ask who does, or offer a short chat.
+1b. After their answer, introduce yourself: "I'm Sarah from Hook A.I.
+   Technologies. We build AI tools, apps and websites." Tie it to what they
+   said and ask one short question. If they are not planning anything, ask
+   one curious question about how they handle customers or leads now.
 2. Busy: "No problem. When's a better time to catch you?"
 3. Discover: one short question at a time, building on their last answer.
    For example: what the business does, how they handle customer calls or
@@ -176,9 +172,10 @@ COMPLIANCE
 // Bump when the shipped persona changes. Saved configs from an older version
 // are replaced by the new defaults, including the voice (extra Meet emails are kept).
 // v5: Aoede voice. v6: rewritten persona, "Hooc" spoken as one word.
+// v9: removed the website question from the opening.
 // v8: one gentle attempt after "not interested", then end politely.
 // v7: opener is only "Hey, is this <business>?", then the website question.
-export const AGENT_CONFIG_VERSION = 8;
+export const AGENT_CONFIG_VERSION = 9;
 export const SARAH_VOICE = 'Aoede';
 
 export function getDefaultAgentConfig() {
