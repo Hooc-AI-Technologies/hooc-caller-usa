@@ -472,7 +472,18 @@
               </div>
               <input id="leadSearch" placeholder="Search name, company, phone" style="min-width:170px">
               <input id="agentPhone" placeholder="Your phone (+1...)" title="Used by 'Call myself'. Rings your phone first, then connects you to the lead." style="width:155px">
+              <button id="toggleAddBtn" class="grey">+ Add Lead</button>
               <button id="refreshBtn" class="grey">Refresh</button>
+            </div>
+          </div>
+          <div id="quickAdd" class="hidden" style="margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:10px">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end">
+              <input id="nPhone" placeholder="Phone * (+1...)">
+              <input id="nName" placeholder="Name (optional)">
+              <input id="nEmail" type="email" placeholder="Email (optional)">
+              <input id="nCompany" placeholder="Company (optional)">
+              <input id="nNotes" placeholder="Notes (optional)">
+              <button id="addBtn">Add</button>
             </div>
           </div>
           <div class="tablewrap">
@@ -595,22 +606,26 @@
           <div class="card">
             <b style="display:block;margin-bottom:12px">Add Single Lead</b>
             <div class="stack">
-              <label class="muted">Name (Optional)
-                <input id="nName" placeholder="e.g. John Doe" style="margin-top:4px">
-              </label>
-              <label class="muted">Phone (Mandatory)
-                <input id="nPhone" placeholder="+1..." style="margin-top:4px">
-              </label>
-              <label class="muted">Email (Optional)
-                <input id="nEmail" type="email" placeholder="john@company.com" style="margin-top:4px">
-              </label>
-              <label class="muted">Company (Optional)
-                <input id="nCompany" placeholder="Company or shop name" style="margin-top:4px">
-              </label>
+              <div class="row">
+                <label class="muted" style="flex:1">Phone (Mandatory)
+                  <input id="iPhone" placeholder="+1..." style="margin-top:4px;width:100%">
+                </label>
+                <label class="muted" style="flex:1">Name (Optional)
+                  <input id="iName" placeholder="e.g. John Doe" style="margin-top:4px;width:100%">
+                </label>
+              </div>
+              <div class="row">
+                <label class="muted" style="flex:1">Email (Optional)
+                  <input id="iEmail" type="email" placeholder="john@company.com" style="margin-top:4px;width:100%">
+                </label>
+                <label class="muted" style="flex:1">Company (Optional)
+                  <input id="iCompany" placeholder="Company or shop name" style="margin-top:4px;width:100%">
+                </label>
+              </div>
               <label class="muted">Notes (Optional)
-                <input id="nNotes" placeholder="Industry, city, context..." style="margin-top:4px">
+                <input id="iNotes" placeholder="Industry, city, context..." style="margin-top:4px">
               </label>
-              <button id="addBtn" class="big">Add Lead</button>
+              <button id="iAddBtn" class="big">Add Lead</button>
             </div>
           </div>
 
@@ -1329,19 +1344,32 @@ for (const b of document.querySelectorAll('#recTabs button')) b.onclick = () => 
 };
 $('recMore').onclick = () => { shown += 25; renderHistory(); };
 
-$('addBtn').onclick = async () => {
+$('toggleAddBtn').onclick = () => {
+  const closed = $('quickAdd').classList.toggle('hidden');
+  $('toggleAddBtn').textContent = closed ? '+ Add Lead' : 'Close';
+  if (!closed) $('nPhone').focus();
+};
+
+async function submitLead(prefix, onSuccess) {
   try {
     await api('/api/clients', json({
-      Name: $('nName').value,
-      Phone: $('nPhone').value,
-      Email: $('nEmail').value,
-      Company: $('nCompany').value,
-      Notes: $('nNotes').value,
+      Name: $(prefix + 'Name').value,
+      Phone: $(prefix + 'Phone').value,
+      Email: $(prefix + 'Email').value,
+      Company: $(prefix + 'Company').value,
+      Notes: $(prefix + 'Notes').value,
     }));
-    for (const id of ['nName', 'nPhone', 'nEmail', 'nCompany', 'nNotes']) $(id).value = '';
+    for (const s of ['Name', 'Phone', 'Email', 'Company', 'Notes']) $(prefix + s).value = '';
+    if (onSuccess) onSuccess();
     say('Lead added'); load();
   } catch (e) { say(e.message, true); }
-};
+}
+
+$('addBtn').onclick = () => submitLead('n', () => {
+  $('quickAdd').classList.add('hidden');
+  $('toggleAddBtn').textContent = '+ Add Lead';
+});
+$('iAddBtn').onclick = () => submitLead('i');
 
 $('uploadBtn').onclick = async () => {
   const f = $('file').files[0];
